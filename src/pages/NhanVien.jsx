@@ -21,7 +21,7 @@ export default function NhanVien() {
     const { error } = await sb.from('employees').update(f).eq('id', e.id)
     if (error) setErr(error.message); else setEmps(emps.map(x => x.id === e.id ? { ...x, ...f } : x))
   }
-  // Tạo hoặc đặt lại mật khẩu tài khoản đăng nhập (qua máy chủ Vercel)
+  // Tạo hoặc đặt lại mật khẩu tài khoản đăng nhập (qua hàm máy chủ Cloudflare)
   async function account(e) {
     setErr(''); setMsg('')
     const { data: { session } } = await sb.auth.getSession()

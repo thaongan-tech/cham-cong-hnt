@@ -1,6 +1,6 @@
 # Chấm công HNT Logistics và Khải San Food
 
-Web app chấm công bằng ảnh khuôn mặt và định vị, chạy trên trình duyệt điện thoại. Dữ liệu và ảnh lưu trên Supabase, trang web chạy trên Vercel.
+Web app chấm công bằng ảnh khuôn mặt và định vị, chạy trên trình duyệt điện thoại. Dữ liệu và ảnh lưu trên Supabase, trang web chạy trên Cloudflare Pages (gói miễn phí, được dùng cho doanh nghiệp).
 
 Yêu cầu đầy đủ: https://claude.ai/artifact/6HXzfuw6QfCxjRogkbgpH2
 
@@ -26,13 +26,17 @@ Quy tắc tính công nằm trong cơ sở dữ liệu (`supabase/02_logic.sql`)
 5. **Authentication > Providers > Email**: tắt "Confirm email".
 6. **Project Settings > API**: giữ trang này mở để lấy 3 giá trị ở bước 2.
 
-### 2. Vercel
-1. Vào vercel.com, đăng nhập bằng GitHub, **Add New > Project**, chọn kho `cham-cong-hnt`.
-2. Ở **Environment Variables** thêm 3 biến (chép từ trang API của Supabase, không gửi qua chat):
+### 2. Cloudflare Pages
+1. Vào dash.cloudflare.com, mở **Workers & Pages > Create > Pages > Import an existing Git repository**, nối GitHub và chọn kho `cham-cong-hnt`.
+2. Cấu hình build: Framework preset **Vite** (hoặc None), Build command `npm run build`, Build output directory `dist`.
+3. Ở **Environment variables** thêm (chép từ trang API của Supabase, không gửi qua chat):
    - `VITE_SUPABASE_URL` = Project URL
    - `VITE_SUPABASE_ANON_KEY` = anon public key
-   - `SUPABASE_SERVICE_ROLE_KEY` = service_role key (bí mật)
-3. Bấm **Deploy**. Vercel cho một địa chỉ dạng `cham-cong-hnt.vercel.app`.
+   - `SUPABASE_SERVICE_ROLE_KEY` = service_role key, chọn loại **Secret** (mã hoá)
+   - `NODE_VERSION` = `22`
+4. Bấm **Save and Deploy**. Cloudflare cho một địa chỉ dạng `cham-cong-hnt.pages.dev`. Mỗi lần mã mới lên GitHub, trang tự cập nhật.
+
+Ghi chú kỹ thuật: `public/_redirects` giúp mở thẳng mọi đường dẫn của app; `functions/api/create-user.js` là hàm máy chủ tạo tài khoản nhân viên (dùng khoá service_role, không bao giờ xuống trình duyệt).
 
 ### 3. Tài khoản đầu tiên
 1. Trong Supabase **Authentication > Users > Add user**: email `<số điện thoại của chị>@hnt.local`, đặt mật khẩu.
