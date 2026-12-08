@@ -40,7 +40,7 @@ export default function App() {
 
   useEffect(() => { const f = () => setView(location.hash.slice(1) || 'cham'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
 
-  if (!configured) return <div className="wrap"><h1>Chấm công HNT</h1><p className="err">Chưa cấu hình Supabase. Xem README phần "Nối Supabase và Cloudflare Pages".</p></div>
+  if (!configured) return <div className="wrap"><h1>Chấm công HNT</h1><p className="err">Chưa cấu hình Supabase. Cần dán địa chỉ và khoá Supabase vào Cloudflare (xem README).</p></div>
   if (!session) return <Login />
   if (err) return <div className="wrap"><p className="err">{err}</p><button className="btn" onClick={() => sb.auth.signOut()}>Đăng xuất</button></div>
   if (!me) return <div className="wrap"><p className="note">Đang tải…</p></div>

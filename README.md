@@ -38,6 +38,9 @@ Quy tắc tính công nằm trong cơ sở dữ liệu (`supabase/02_logic.sql`)
 
 Ghi chú kỹ thuật: `public/_redirects` giúp mở thẳng mọi đường dẫn của app; `functions/api/create-user.js` là hàm máy chủ tạo tài khoản nhân viên (dùng khoá service_role, không bao giờ xuống trình duyệt).
 
+
+**Cách khác: Cloudflare Workers.** Nếu Cloudflare đưa vào màn hình "Set up your application" (Workers), cứ để Build command `npm run build`, Deploy command `npx wrangler deploy`, bấm **Deploy**. Sau đó vào **Settings > Variables and Secrets** thêm `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (loại Text) và `SUPABASE_SERVICE_ROLE_KEY` (loại Secret). App tự đọc các giá trị này qua `/api/config`, không cần build lại. Cấu hình nằm ở `wrangler.jsonc` và `worker/index.js`.
+
 ### 3. Tài khoản đầu tiên
 1. Trong Supabase **Authentication > Users > Add user**: email `<số điện thoại của chị>@hnt.local`, đặt mật khẩu.
 2. **Table Editor > employees**: ở dòng của chị, dán User UID vào cột `auth_user_id`.
