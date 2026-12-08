@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import { sb } from '../supabase.js'
+import { hhmm, todayVN, addDays, dmy, weekday, vnISO } from '../lib/time.js'
+
+export default function Duyet({ me }) {
+  const [day, setDay] = useState(addDays(todayVN(), -1))
+  const [site, setSite] = useState('')
+  const [sites, setSites] = useState([])
+  const [rows, setRows] = useState([])
+  const [photos, setPhotos] = useState({})
+  const [edit, setEdit] = useState(null)
+  const [err, setErr] = useState('')
+
+  useEffect(() => { sb.from('sites').select('code,name').order('code').then(({ data }) => setSites(data || [])) }, [])
+
+  async function load() {
+    setErr('')
+    await sb.rpc('mark_absent', { d: day })
+    const [emps, att, pun] = await Promise.all([
+      sb.from('employees').select('id,code,full_name,title,main_site,kieu,deduct_late').eq('active', true).neq('id', me.id).neq('kieu', 'co_dinh'),
+      sb.from('attendance_days').select('*').eq('work_date', day),
+      sb.from('punches').select('employee_id,kind,at,photo_path,distance_m,site')
+        .gte('at', vnISO(addDays(day, -1), '20:00')).lte('at', vnISO(addDays(day, 2), '12:00')).order('at'),
+    ])
+    if (emps.error) return setErr(emps.error.message)
+    const byE = Object.fromEntries((att.data || []).map(a => [a.employee_id, a]))
+    const pByE = {}; for (const p of pun.data || []) (pByE[p.employee_id] ||= []).push(p)
+    const list = emps.data.filter(e => !site || e.main_site === site).map(e => ({ e, a: byE[e.id], p: pByE[e.id] || [] }))
+      .filter(r => r.a || r.p.length)
+    setRows(list)
+    const paths = list.flatMap(r => r.p.map(p => p.photo_path))
+    if (paths.length) {
+      const { data } = await sb.storage.from('punch-photos').createSignedUrls(paths, 3600)
+      setPhotos(Object.fromEntries((data || []).map(x => [x.path, x.signedUrl])))
+    }
+  }
+  useEffect(() => { load() }, [day, site])
+
+  async function approve(ids) {
+    const { error } = await sb.from('attendance_days').update({ status: 'da_duyet', approved_by: me.id, approved_at: new Date().toISOString() })
+      .eq('work_date', day).in('employee_id', ids)
+    if (error) setErr(error.message); else load()
+  }
+  async function saveEdit() {
+    const { e, i, o, reason } = edit
+    const { error } = await sb.rpc('edit_day', { emp: e.id, d: day, i: i ? vnISO(day, i) : null, o: o ? vnISO(o < i ? addDays(day, 1) : day, o) : null, reason })
+    if (error) setErr(error.message); else { setEdit(null); load() }
+  }
+  const pending = rows.filter(r => r.a && r.a.status === 'cho_duyet' && !r.a.absent).map(r => r.e.id)
+
+  return (
+    <div>
+      <div className="row">
+        <div><label htmlFor="d">Ngày</label><input id="d" type="date" value={day} max={todayVN()} onChange={e => setDay(e.target.value)} /></div>
+        <div><label htmlFor="s">Điểm làm việc</label>
+          <select id="s" value={site} onChange={e => setSite(e.target.value)}><option value="">Tất cả người tôi duyệt</option>{sites.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></div>
+        <button className="btn pri" disabled={!pending.length} onClick={() => approve(pending)}>Duyệt tất cả ({pending.length})</button>
+      </div>
+      <p className="note">{weekday(day)} {dmy(day)}. Bấm vào ảnh để xem lớn. Sửa giờ cần ghi lý do; app lưu tên người sửa.</p>
+      {err && <p className="err">{err}</p>}
+      <div className="panel scroll">
+        <table className="stack">
+          <thead><tr><th>Ảnh</th><th>Nhân viên</th><th>Vào</th><th>Ra</th><th className="n">Trễ/sớm</th><th className="n">Cách</th><th className="n">Công</th><th>Trạng thái</th><th></th></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan="9" className="note">Không có ai chấm công hoặc vắng trong ngày này.</td></tr>}
+            {rows.map(({ e, a, p }) => {
+              const pin = p.find(x => x.kind === 'vao'), pout = [...p].reverse().find(x => x.kind === 'ra')
+              const isEd = edit?.e.id === e.id
+              return (
+                <tr key={e.id}>
+                  <td data-l="Ảnh" style={{ display: 'flex', gap: 4 }}>
+                    {[pin, pout].filter(Boolean).map(x => <a key={x.photo_path} href={photos[x.photo_path]} target="_blank" rel="noreferrer"><img className="av" src={photos[x.photo_path]} alt={x.kind} /></a>)}
+                  </td>
+                  <td data-l="Nhân viên"><b>{e.full_name}</b><br /><span className="note">{e.title}{a?.edit_reason ? ' · đã sửa: ' + a.edit_reason : ''}</span></td>
+                  <td data-l="Vào" className="t">{isEd ? <input type="time" className="cell-in" value={edit.i} onChange={x => setEdit({ ...edit, i: x.target.value })} /> : a?.absent ? '—' : hhmm(a?.in_at || pin?.at)}</td>
+                  <td data-l="Ra" className="t">{isEd ? <input type="time" className="cell-in" value={edit.o} onChange={x => setEdit({ ...edit, o: x.target.value })} /> : a?.absent ? '—' : (a?.out_at ? hhmm(a.out_at) : '…')}</td>
+                  <td data-l="Trễ/sớm" className={'n' + (a && e.deduct_late && a.late_min + a.early_min ? ' late' : '')}>{a ? a.late_min + a.early_min + '′' : ''}</td>
+                  <td data-l="Cách" className="n">{pin?.distance_m != null ? pin.distance_m + ' m' : '—'}</td>
+                  <td data-l="Công" className="n">{a ? Number(a.cong).toFixed(2) : ''}</td>
+                  <td data-l="Trạng thái">{a?.absent ? <span className="chip bad">Vắng</span> : a?.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : <span className="chip wait">Chờ duyệt</span>}</td>
+                  <td>
+                    {isEd ? <div style={{ display: 'grid', gap: 6 }}>
+                      <input placeholder="Lý do sửa" value={edit.reason} onChange={x => setEdit({ ...edit, reason: x.target.value })} />
+                      <div style={{ display: 'flex', gap: 6 }}><button className="btn pri" onClick={saveEdit}>Lưu</button><button className="btn" onClick={() => setEdit(null)}>Huỷ</button></div>
+                    </div> : <div style={{ display: 'flex', gap: 6 }}>
+                      {a && !a.absent && a.status !== 'da_duyet' && <button className="btn pri" onClick={() => approve([e.id])}>Duyệt</button>}
+                      <button className="btn" onClick={() => setEdit({ e, i: a?.in_at ? hhmm(a.in_at) : '', o: a?.out_at ? hhmm(a.out_at) : '', reason: '' })}>Sửa</button>
+                    </div>}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}

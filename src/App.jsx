@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react'
+import { sb, configured } from './supabase.js'
+import Login from './pages/Login.jsx'
+import ChamCong from './pages/ChamCong.jsx'
+import Duyet from './pages/Duyet.jsx'
+import XepCa from './pages/XepCa.jsx'
+import BangCong from './pages/BangCong.jsx'
+import NhanVien from './pages/NhanVien.jsx'
+
+const VIEWS = [
+  { k: 'cham', n: 'Chấm công', roles: null, C: ChamCong },
+  { k: 'duyet', n: 'Duyệt công', roles: ['quan_ly_cua_hang', 'quan_ly_chuoi', 'ke_toan', 'giam_doc'], C: Duyet },
+  { k: 'xepca', n: 'Xếp ca', roles: ['quan_ly_cua_hang', 'quan_ly_chuoi', 'ke_toan', 'giam_doc'], C: XepCa },
+  { k: 'bang', n: 'Bảng công tháng', roles: ['ke_toan', 'giam_doc'], C: BangCong },
+  { k: 'nv', n: 'Nhân viên', roles: ['ke_toan', 'giam_doc'], C: NhanVien },
+]
+
+export default function App() {
+  const [session, setSession] = useState(null)
+  const [me, setMe] = useState(null)
+  const [err, setErr] = useState('')
+  const [view, setView] = useState(() => location.hash.slice(1) || 'cham')
+
+  useEffect(() => {
+    if (!configured) return
+    sb.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (!session) { setMe(null); return }
+    sb.from('employees').select('*').eq('auth_user_id', session.user.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (error) setErr(error.message)
+        else if (!data) setErr('Tài khoản chưa gắn với nhân viên nào. Báo kế toán kiểm tra.')
+        else setMe(data)
+      })
+  }, [session])
+
+  useEffect(() => { const f = () => setView(location.hash.slice(1) || 'cham'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+
+  if (!configured) return <div className="wrap"><h1>Chấm công HNT</h1><p className="err">Chưa cấu hình Supabase. Xem README phần "Nối Supabase và Vercel".</p></div>
+  if (!session) return <Login />
+  if (err) return <div className="wrap"><p className="err">{err}</p><button className="btn" onClick={() => sb.auth.signOut()}>Đăng xuất</button></div>
+  if (!me) return <div className="wrap"><p className="note">Đang tải…</p></div>
+
+  const allowed = VIEWS.filter(v => !v.roles || v.roles.includes(me.role))
+  const cur = allowed.find(v => v.k === view) || allowed[0]
+  return (
+    <div className="wrap">
+      <header className="top">
+        <h1>Chấm công HNT</h1>
+        <div className="row" style={{ margin: 0 }}>
+          <span className="note">{me.full_name} · {me.title || me.role}</span>
+          <button className="btn" onClick={() => sb.auth.signOut()}>Đăng xuất</button>
+        </div>
+      </header>
+      {allowed.length > 1 && (
+        <nav className="tabs">
+          {allowed.map(v => <button key={v.k} className={v === cur ? 'on' : ''} onClick={() => { location.hash = v.k }}>{v.n}</button>)}
+        </nav>
+      )}
+      <cur.C me={me} />
+    </div>
+  )
+}

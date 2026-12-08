@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react'
+import { sb } from '../supabase.js'
+import { todayVN, monthStart, daysInMonth, weekday, vnd, addDays } from '../lib/time.js'
+
+const KIEU = { hanh_chinh: 'Hành chính', ca_7: 'Ca 7 giờ', ca_8: 'Ca 8 giờ', tai_xe: 'Tài xế 7,5 giờ', truc_24_48: 'Trực 24/48', truc_48_48: 'Trực 48/48', co_dinh: 'Lương cố định' }
+const DEPT_ORDER = ['BGD', 'KT', 'CT', 'OPS', 'DEPOT', 'KSF_CH', 'KSF_MKT', 'KSF_GH']
+
+function sym(e, a, leave) {
+  if (leave) return leave.loai.startsWith('nua') ? 'P/2' : leave.loai === 'khong_luong' ? 'KL' : 'P'
+  if (!a) return ''
+  if (a.absent) return 'V'
+  if (e.kieu.startsWith('truc')) return 'T'
+  if (['ca_7', 'ca_8', 'tai_xe'].includes(e.kieu)) return (a.worked_min / 60).toFixed(1).replace('.0', '')
+  return Number(a.cong) === 0.5 ? '−' : Number(a.cong) >= 1 ? '+' : '…'
+}
+
+export default function BangCong({ me }) {
+  const [month, setMonth] = useState(monthStart(todayVN()))
+  const [data, setData] = useState(null)
+  const [locked, setLocked] = useState(false)
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const n = daysInMonth(month)
+  const days = Array.from({ length: n }, (_, i) => addDays(month, i))
+
+  async function load() {
+    setErr(''); setBusy(true)
+    await sb.rpc('mark_absent_range', { d1: month, d2: days[n - 1] })
+    const [e, a, l, pay, lk, dp] = await Promise.all([
+      sb.from('employees').select('*').eq('active', true),
+      sb.from('attendance_days').select('*').gte('work_date', month).lte('work_date', days[n - 1]),
+      sb.from('leaves').select('*').eq('status', 'da_duyet').gte('day', month).lte('day', days[n - 1]),
+      sb.rpc('luong_thang', { m: month }),
+      sb.from('month_locks').select('*').eq('month', month).maybeSingle(),
+      sb.from('departments').select('*'),
+    ])
+    setBusy(false)
+    if (pay.error) return setErr(pay.error.message)
+    const A = {}; for (const r of a.data || []) A[r.employee_id + '|' + r.work_date] = r
+    const L = {}; for (const r of l.data || []) L[r.employee_id + '|' + r.day] = r
+    const P = Object.fromEntries((pay.data || []).map(r => [r.employee_id, r]))
+    const emps = (e.data || []).sort((x, y) => DEPT_ORDER.indexOf(x.department) - DEPT_ORDER.indexOf(y.department) || x.full_name.localeCompare(y.full_name, 'vi'))
+    setData({ emps, A, L, P, depts: Object.fromEntries((dp.data || []).map(d => [d.code, d.name])) })
+    setLocked(!!lk.data)
+  }
+  useEffect(() => { load() }, [month])
+
+  async function toggleLock() {
+    const q = locked ? sb.from('month_locks').delete().eq('month', month) : sb.from('month_locks').insert({ month, locked_by: me.id })
+    const { error } = await q; if (error) setErr(error.message); else load()
+  }
+  async function exportXlsx() {
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Bảng công ' + month.slice(5, 7) + '-' + month.slice(0, 4))
+    ws.addRow(['Mã NV', 'Họ tên', 'Chức vụ', 'Bộ phận', 'Kiểu công', ...days.map(d => d.slice(8)), 'Giờ làm', 'Phút trễ/sớm', 'Ngày công thực tế', 'Công chuẩn', 'Tổng thu nhập', 'Trực lễ', 'Lương tạm tính'])
+    for (const e of data.emps) {
+      const p = data.P[e.id] || {}; let mins = 0, late = 0
+      const cells = days.map(d => { const a = data.A[e.id + '|' + d]; if (a) { mins += a.worked_min; late += a.late_min + a.early_min } return sym(e, a, data.L[e.id + '|' + d]) })
+      ws.addRow([e.code, e.full_name, e.title, data.depts[e.department], KIEU[e.kieu], ...cells, +(mins / 60).toFixed(1), late, Number(p.cong ?? 0), Number(p.chuan ?? 0), Number(p.tong_thu_nhap ?? 0), Number(p.truc_le ?? 0), Number(p.luong ?? 0)])
+    }
+    ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = i < 5 ? 18 : i < 5 + n ? 5 : 14 })
+    const buf = await wb.xlsx.writeBuffer()
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `bang-cong-${month.slice(0, 7)}.xlsx`; a.click()
+  }
+
+  if (!data) return <p className="note">{err || 'Đang tính bảng công…'}</p>
+  const tot = data.emps.reduce((s, e) => s + Number(data.P[e.id]?.luong || 0), 0)
+  const pend = Object.values(data.A).filter(a => a.status === 'cho_duyet' && !a.absent).length
+  const vang = Object.values(data.A).filter(a => a.absent).length
+  let lastDept = null
+
+  return (
+    <div>
+      <div className="kpis">
+        <div className="kpi"><b>{data.emps.length}</b><span>nhân sự</span></div>
+        <div className="kpi"><b>{pend}</b><span>lượt chờ duyệt</span></div>
+        <div className="kpi"><b>{vang}</b><span>ca vắng</span></div>
+        <div className="kpi"><b>{vnd(tot)}</b><span>quỹ lương tạm tính</span></div>
+      </div>
+      <div className="row">
+        <div><label htmlFor="m">Tháng</label><input id="m" type="month" value={month.slice(0, 7)} onChange={e => setMonth(e.target.value + '-01')} /></div>
+        <button className="btn" onClick={exportXlsx}>Tải Excel</button>
+        <button className="btn" onClick={toggleLock}>{locked ? 'Mở khoá sổ' : 'Khoá sổ tháng'}</button>
+        {busy && <span className="note">Đang cập nhật…</span>}
+      </div>
+      {locked && <p className="note">Tháng đã khoá: quản lý không sửa hay duyệt được nữa.</p>}
+      {err && <p className="err">{err}</p>}
+      <div className="panel scroll">
+        <table>
+          <thead><tr><th>Nhân viên</th>{days.map(d => <th key={d} className="c">{d.slice(8)}<br /><span className="note">{weekday(d)}</span></th>)}<th className="n">Công</th><th className="n">Chuẩn</th><th className="n">Lương tạm tính</th></tr></thead>
+          <tbody>
+            {data.emps.map(e => {
+              const p = data.P[e.id] || {}
+              const head = e.department !== lastDept ? (lastDept = e.department, <tr className="grp" key={'g' + e.department}><td colSpan={n + 4}>{data.depts[e.department] || 'Chưa xếp bộ phận'}</td></tr>) : null
+              return [head, (
+                <tr key={e.id}>
+                  <td style={{ whiteSpace: 'nowrap' }}><b>{e.full_name}</b><br /><span className="note">{KIEU[e.kieu]}</span></td>
+                  {days.map(d => { const s = sym(e, data.A[e.id + '|' + d], data.L[e.id + '|' + d]); return <td key={d} className={'c' + (s === 'V' ? ' late' : '')}>{s}</td> })}
+                  <td className="n"><b>{Number(p.cong ?? 0).toFixed(2)}</b></td>
+                  <td className="n">{Number(p.chuan ?? 0)}</td>
+                  <td className="n">{p.luong != null ? vnd(p.luong) : <span className="note">chưa có mức lương</span>}</td>
+                </tr>)]
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="note">Ký hiệu: số = giờ làm, + cả ngày, − nửa ngày, T trực, V vắng, P phép, KL nghỉ không lương.</p>
+    </div>
+  )
+}
