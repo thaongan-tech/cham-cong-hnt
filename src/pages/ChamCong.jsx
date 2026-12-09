@@ -2,17 +2,24 @@ import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { hhmm, todayVN, addDays, dmy, weekday } from '../lib/time.js'
 
-// Thu nhỏ ảnh trước khi tải lên (cạnh dài 1024 px, JPEG)
+// Thu nhỏ ảnh trước khi tải lên (cạnh dài 800 px, JPEG)
 async function shrink(file) {
   const img = await createImageBitmap(file)
-  const k = Math.min(1, 1024 / Math.max(img.width, img.height))
+  const k = Math.min(1, 800 / Math.max(img.width, img.height))
   const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8))
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.7))
+}
+// Lấy vị trí sẵn ngay khi mở trang, để lúc bấm chấm công không phải chờ lâu
+let warm = null
+function warmUp() {
+  if (!navigator.geolocation) return
+  navigator.geolocation.getCurrentPosition(p => { warm = { c: p.coords, t: Date.now() } }, () => {}, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 })
 }
 function locate() {
+  if (warm && Date.now() - warm.t < 60000) return Promise.resolve(warm.c)
   return new Promise((ok, no) => navigator.geolocation
-    ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => no(e), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
+    ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => no(e), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 })
     : no(new Error('Điện thoại không hỗ trợ định vị')))
 }
 
@@ -45,7 +52,7 @@ export default function ChamCong({ me }) {
     setDays(a.data || []); setShift(s.data); setLast(p.data?.[0] || null)
     if (s.data?.site) setSite(s.data.site)
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load(); warmUp() }, [])
 
   // Đang trong ca nếu lượt gần nhất là "vào" trong vòng 50 giờ
   const inShift = last && last.kind === 'vao' && (Date.now() - new Date(last.at)) < 50 * 3600e3

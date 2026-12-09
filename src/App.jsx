@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { sb, configured } from './supabase.js'
 import Login from './pages/Login.jsx'
 import ChamCong from './pages/ChamCong.jsx'
-import Duyet from './pages/Duyet.jsx'
-import XepCa from './pages/XepCa.jsx'
-import BangCong from './pages/BangCong.jsx'
-import NhanVien from './pages/NhanVien.jsx'
+const Duyet = lazy(() => import('./pages/Duyet.jsx'))
+const XepCa = lazy(() => import('./pages/XepCa.jsx'))
+const BangCong = lazy(() => import('./pages/BangCong.jsx'))
+const NhanVien = lazy(() => import('./pages/NhanVien.jsx'))
 
 const VIEWS = [
   { k: 'cham', n: 'Chấm công', roles: null, C: ChamCong },
@@ -30,11 +30,14 @@ export default function App() {
 
   useEffect(() => {
     if (!session) { setMe(null); return }
+    const ck = 'cc_me_' + session.user.id
+    const cached = JSON.parse(localStorage.getItem(ck) || 'null')
+    if (cached) setMe(cached)
     sb.from('employees').select('*').eq('auth_user_id', session.user.id).maybeSingle()
       .then(({ data, error }) => {
         if (error) setErr(error.message)
         else if (!data) setErr('Tài khoản chưa gắn với nhân viên nào. Báo kế toán kiểm tra.')
-        else setMe(data)
+        else { setMe(data); localStorage.setItem(ck, JSON.stringify(data)) }
       })
   }, [session])
 
@@ -61,7 +64,7 @@ export default function App() {
           {allowed.map(v => <button key={v.k} className={v === cur ? 'on' : ''} onClick={() => { location.hash = v.k }}>{v.n}</button>)}
         </nav>
       )}
-      <cur.C me={me} />
+      <Suspense fallback={<p className="note">Đang tải…</p>}><cur.C me={me} /></Suspense>
     </div>
   )
 }
