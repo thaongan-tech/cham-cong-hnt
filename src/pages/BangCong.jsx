@@ -107,6 +107,53 @@ export default function BangCong({ me }) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `bang-cong-${month.slice(0, 7)}.xlsx`; a.click()
   }
 
+  // Phiếu lương: mỗi nhân viên một trang, để in hoặc gửi riêng từng người
+  async function exportPayslips() {
+    setErr('')
+    const sal = await sb.from('salaries').select('*').lte('effective_month', month).order('effective_month', { ascending: false })
+    if (sal.error) return setErr(sal.error.message)
+    const S = {}; for (const r of sal.data || []) if (!S[r.employee_id]) S[r.employee_id] = r
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    const mm = month.slice(5, 7) + '/' + month.slice(0, 4)
+    const money = '#,##0'
+    const used = new Set()
+    for (const e of data.emps) {
+      const p = data.P[e.id]; const s = S[e.id]; if (!p || !s) continue
+      let mins = 0, late = 0
+      for (const d of days) { const a = data.A[e.id + '|' + d]; if (a) { mins += a.worked_min; late += a.late_min + a.early_min } }
+      let nm = (e.code + ' ' + e.full_name.split(' ').slice(-2).join(' ')).replace(/[\\/?*[\]:]/g, '').slice(0, 31)
+      while (used.has(nm)) nm = nm.slice(0, 29) + '_' + used.size
+      used.add(nm)
+      const ws = wb.addWorksheet(nm, { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } })
+      ws.columns = [{ width: 34 }, { width: 20 }]
+      const r = (a, b, o = {}) => { const row = ws.addRow([a, b]); if (o.bold) row.font = { bold: true }; if (o.money) row.getCell(2).numFmt = money; return row }
+      r('PHIẾU LƯƠNG THÁNG ' + mm, '', { bold: true }).getCell(1).font = { bold: true, size: 14 }
+      r('HNT Logistics / Khải San Food', '')
+      ws.addRow([])
+      r('Mã nhân viên', e.code); r('Họ tên', e.full_name, { bold: true }); r('Chức vụ', e.title || ''); r('Bộ phận', data.depts[e.department] || e.department); r('Kiểu công', KIEU[e.kieu])
+      ws.addRow([])
+      r('CÁC KHOẢN THU NHẬP (THEO THÁNG)', '', { bold: true })
+      const items = [['Lương cơ bản', s.base], ['Trách nhiệm', s.trach_nhiem], ['Ăn trưa', s.an_trua], ['Điện thoại', s.dien_thoai], ['Xăng xe', s.xang_xe], ['Nhà ở', s.nha_o], ['Hỗ trợ thêm', s.ho_tro_them]]
+      for (const [k, v] of items) if (Number(v)) r(k, Number(v), { money: true })
+      r('Tổng thu nhập', Number(p.tong_thu_nhap), { bold: true, money: true })
+      ws.addRow([])
+      r('NGÀY CÔNG', '', { bold: true })
+      r('Ngày công chuẩn', Number(p.chuan)); r('Ngày công thực tế', Number(p.cong))
+      if (['ca_7', 'ca_8', 'tai_xe'].includes(e.kieu)) r('Tổng giờ làm', +(mins / 60).toFixed(1))
+      if (late) r('Phút đi trễ / về sớm', late)
+      ws.addRow([])
+      r('Lương theo ngày công', Number(p.luong) - Number(p.truc_le), { money: true })
+      if (Number(p.truc_le)) r('Tiền trực lễ', Number(p.truc_le), { money: true })
+      const tot = r('LƯƠNG THỰC TẾ (TẠM TÍNH)', Number(p.luong), { bold: true, money: true }); tot.getCell(2).font = { bold: true, size: 12 }
+      ws.addRow([])
+      ws.addRow(['Chưa trừ bảo hiểm và thuế thu nhập cá nhân (kế toán tính riêng).']).font = { italic: true, size: 9 }
+    }
+    if (!used.size) return setErr('Chưa có dữ liệu lương để xuất phiếu.')
+    const buf = await wb.xlsx.writeBuffer()
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `phieu-luong-${month.slice(0, 7)}.xlsx`; a.click()
+  }
+
   if (!data) return <p className="note">{err || 'Đang tính bảng công…'}</p>
   const tot = data.emps.reduce((s, e) => s + Number(data.P[e.id]?.luong || 0), 0)
   const pend = Object.values(data.A).filter(a => a.status === 'cho_duyet' && !a.absent).length
@@ -124,6 +171,7 @@ export default function BangCong({ me }) {
       <div className="row">
         <div><label htmlFor="m">Tháng</label><input id="m" type="month" value={month.slice(0, 7)} onChange={e => setMonth(e.target.value + '-01')} /></div>
         <button className="btn" onClick={exportXlsx}>Tải Excel</button>
+        <button className="btn" onClick={exportPayslips}>Phiếu lương</button>
         <button className="btn" onClick={toggleLock}>{locked ? 'Mở khoá sổ' : 'Khoá sổ tháng'}</button>
         {busy && <span className="note">Đang cập nhật…</span>}
       </div>
