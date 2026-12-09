@@ -152,8 +152,10 @@ create trigger punch_before before insert on punches for each row execute functi
 
 -- Đánh dấu vắng: chạy cuối ngày (hoặc khi mở bảng công) cho các ca đã qua mà không có lượt chấm
 create or replace function mark_absent(d date) returns int language plpgsql security definer as $$
-declare em employees; sh record; n int := 0;
+declare em employees; sh record; n int := 0; bd date;
 begin
+  select min(vn(at))::date into bd from punches;
+  if bd is null or d < bd then return 0; end if;
   for em in select * from employees where active and kieu <> 'co_dinh' loop
     select * into sh from shift_of(em.id, d);
     if not sh.off and sh.e is not null and sh.e < now()
