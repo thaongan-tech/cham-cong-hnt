@@ -54,6 +54,7 @@ async function readFile(f) {
 
 export default function NgayLe({ me }) {
   const office = OFFICE.includes(me.role)
+  const manager = me.role !== 'nhan_vien'
   const [year, setYear] = useState(Number(todayVN().slice(0, 4)))
   const [hol, setHol] = useState([])
   const [staff, setStaff] = useState([])
@@ -181,9 +182,11 @@ export default function NgayLe({ me }) {
         <ul className="hist">
           {hol.map(h => (
             <li key={h.day}>
-              <span>{weekday(h.day)} {dmy(h.day)}/{h.day.slice(0, 4)} · {h.name}{dutyCount(h.day) > 0 && <span className="note"> · {dutyCount(h.day)} người trực</span>}</span>
+              <span>{weekday(h.day)} {dmy(h.day)}/{h.day.slice(0, 4)} · {h.name}{manager && dutyCount(h.day) > 0 && <span className="note"> · {dutyCount(h.day)} người trực</span>}</span>
               <span className="row" style={{ margin: 0 }}>
-                <button className="btn" onClick={() => setPick(pick === h.day ? '' : h.day)}>{pick === h.day ? 'Đóng' : 'Đăng ký trực'}</button>
+                {manager
+                  ? <button className="btn" onClick={() => setPick(pick === h.day ? '' : h.day)}>{pick === h.day ? 'Đóng' : 'Đăng ký trực'}</button>
+                  : duty.some(d => d.day === h.day && d.employee_id === me.id) && <span className="chip ok">Bạn trực ngày này</span>}
                 {office && <button className="btn" onClick={() => del(h.day)}>Xoá</button>}
               </span>
             </li>
@@ -198,7 +201,7 @@ export default function NgayLe({ me }) {
         )}
       </div>
 
-      {pick && (
+      {manager && pick && (
         <div className="panel">
           <h2>Trực lễ {weekday(pick)} {dmy(pick)}</h2>
           <p className="note">Tick người đi làm ngày lễ này. Mỗi người trực được cộng 500.000 đ vào lương tháng.</p>

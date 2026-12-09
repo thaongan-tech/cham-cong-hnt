@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 
 const KIEU = [['hanh_chinh', 'Hành chính'], ['ca_7', 'Ca 7 giờ'], ['ca_8', 'Ca 8 giờ'], ['tai_xe', 'Tài xế 7,5 giờ'], ['truc_24_48', 'Trực 24/48'], ['truc_48_48', 'Trực 48/48'], ['co_dinh', 'Lương cố định']]
-const ROLE = [['nhan_vien', 'Nhân viên'], ['quan_ly_cua_hang', 'Quản lý cửa hàng'], ['quan_ly_chuoi', 'Quản lý chuỗi'], ['ke_toan', 'Kế toán'], ['giam_doc', 'Giám đốc']]
+const ROLE = [['nhan_vien', 'Nhân viên'], ['quan_ly_cua_hang', 'Quản lý cửa hàng'], ['quan_ly_chuoi', 'Quản lý chuỗi'], ['truong_bo_phan', 'Trưởng bộ phận'], ['ke_toan', 'Kế toán'], ['giam_doc', 'Giám đốc']]
 
 export default function NhanVien() {
   const [emps, setEmps] = useState([])
