@@ -20,7 +20,7 @@ Quy tắc tính công nằm trong cơ sở dữ liệu (`supabase/02_logic.sql`)
 
 ### 1. Supabase
 1. Vào supabase.com, tạo project `cham-cong-hnt`, vùng Singapore.
-2. Mở **SQL Editor**, dán và chạy lần lượt: `supabase/schema.sql`, `supabase/02_logic.sql`, rồi `supabase/03_grants.sql`.
+2. Mở **SQL Editor**, dán và chạy lần lượt: `supabase/schema.sql`, `supabase/02_logic.sql`, `supabase/03_grants.sql`, rồi `supabase/04_tinh_nang.sql`.
 3. Chạy file dữ liệu thật `seed-du-lieu-that.sql` (Claude gửi riêng, không nằm trong GitHub).
 4. Mở **Table Editor > sites**, điền `lat`, `lng` cho 7 điểm (Google Maps: nhấn giữ đúng cửa vào, chép 2 số).
 5. **Authentication > Providers > Email**: tắt "Confirm email".
@@ -55,3 +55,10 @@ npm install
 cp .env.example .env.local   # điền 2 biến VITE_
 npm run dev
 ```
+
+## Tính năng thêm (09/12/2026)
+- **Công của tôi**: nhân viên xem công từng ngày, công tháng, phép năm còn lại (12 ngày/năm, năm đầu tính theo tháng vào làm); xin nghỉ phép; xin đổi ca / tăng ca; bật nhắc chấm công.
+- **Duyệt đơn**: quản lý duyệt đơn nghỉ và yêu cầu đổi ca / tăng ca. Duyệt đổi ca thì lịch ngày đó đổi theo và công được tính lại.
+- **Ngày lễ**: kế toán tải file thông báo nghỉ lễ (PDF, Word .docx, ảnh), AI đọc ra danh sách ngày để xác nhận; quản lý đăng ký người trực lễ (+500.000 đ/ngày).
+- **Nhắc chấm công**: mỗi 5 phút máy chủ kiểm tra ai sắp vào ca (10 phút trước tới 15 phút sau) mà chưa chấm, gửi thông báo tới điện thoại đã bật nhắc. Khoá gửi thông báo tự tạo, cất trong bảng `app_secrets`.
+- Đọc file bằng AI cần biến bí mật `ANTHROPIC_API_KEY` trong Cloudflare (Settings > Variables and Secrets, loại Secret).

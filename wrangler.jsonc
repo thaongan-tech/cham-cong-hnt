@@ -12,5 +12,7 @@
   "observability": { "enabled": true },
   // Giữ các biến chị dán trên trang Cloudflare, không xoá khi đưa mã mới lên
   "keep_vars": true,
+  // Mỗi 5 phút kiểm tra ai sắp vào ca mà chưa chấm công để nhắc
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": { "VITE_SUPABASE_URL": "https://ssnmjfwnkttevfhplmsv.supabase.co" }
 }

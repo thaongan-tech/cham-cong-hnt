@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react'
+import { sb } from '../supabase.js'
+import { hhmm, dmy, weekday } from '../lib/time.js'
+
+const LOAI = { phep_co_luong: 'Nghỉ phép cả ngày', nua_ngay_co_luong: 'Nghỉ phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
+
+// Duyệt đơn nghỉ phép và yêu cầu đổi ca / tăng ca của người mình quản lý
+export default function DuyetDon({ me }) {
+  const [leaves, setLeaves] = useState([])
+  const [reqs, setReqs] = useState([])
+  const [names, setNames] = useState({})
+  const [left, setLeft] = useState({})
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+
+  async function load() {
+    setErr('')
+    const [l, r, e] = await Promise.all([
+      sb.from('leaves').select('*').eq('status', 'cho_duyet').neq('employee_id', me.id).order('day'),
+      sb.from('shift_requests').select('*').eq('status', 'cho_duyet').neq('employee_id', me.id).order('work_date'),
+      sb.from('employees').select('id,full_name,main_site'),
+    ])
+    if (l.error) return setErr(l.error.message)
+    setLeaves(l.data || []); setReqs(r.data || [])
+    setNames(Object.fromEntries((e.data || []).map(x => [x.id, x])))
+    const ids = [...new Set((l.data || []).map(x => x.employee_id))]
+    const y = new Date().getFullYear()
+    const res = await Promise.all(ids.map(id => sb.rpc('phep_nam', { emp: id, y })))
+    setLeft(Object.fromEntries(ids.map((id, i) => { const d = res[i].data; return [id, (Array.isArray(d) ? d[0] : d)?.con_lai] })))
+  }
+  useEffect(() => { load() }, [])
+
+  async function leave(ids, ok) {
+    setBusy(true)
+    const { error } = await sb.from('leaves').update({ status: ok ? 'da_duyet' : 'tu_choi', approved_by: me.id }).in('id', ids)
+    setBusy(false); if (error) setErr(error.message); else load()
+  }
+  async function shift(id, ok) {
+    setBusy(true)
+    const { error } = await sb.rpc('duyet_yeu_cau_ca', { req: id, dong_y: ok })
+    setBusy(false); if (error) setErr(error.message); else load()
+  }
+
+  // Gom các ngày nghỉ liền nhau của cùng một người thành một đơn
+  const groups = []
+  for (const l of [...leaves].sort((a, b) => a.employee_id.localeCompare(b.employee_id) || a.day.localeCompare(b.day))) {
+    const g = groups[groups.length - 1]
+    if (g && g.emp === l.employee_id && g.loai === l.loai && new Date(l.day) - new Date(g.to) === 864e5) { g.to = l.day; g.ids.push(l.id) }
+    else groups.push({ emp: l.employee_id, loai: l.loai, from: l.day, to: l.day, ids: [l.id], note: l.note })
+  }
+  const nm = (id) => names[id]?.full_name || '…'
+
+  return (
+    <div style={{ display: 'grid', gap: 20 }}>
+      {err && <p className="err">{err}</p>}
+      <div className="panel">
+        <h2>Đơn nghỉ phép chờ duyệt ({groups.length})</h2>
+        {groups.length === 0 && <p className="note">Không có đơn nào.</p>}
+        <ul className="hist">
+          {groups.map(g => (
+            <li key={g.ids[0]} style={{ flexWrap: 'wrap' }}>
+              <span><b>{nm(g.emp)}</b><br />{LOAI[g.loai]}: {weekday(g.from)} {dmy(g.from)}{g.to !== g.from && <> đến {weekday(g.to)} {dmy(g.to)} ({g.ids.length} ngày)</>}
+                {g.note && <><br /><span className="note">Lý do: {g.note}</span></>}
+                {left[g.emp] != null && <><br /><span className={Number(left[g.emp]) < g.ids.length && g.loai.includes('co_luong') ? 'late' : 'note'}>Phép năm còn {Number(left[g.emp])} ngày</span></>}</span>
+              <span className="row" style={{ margin: 0 }}>
+                <button className="btn pri" disabled={busy} onClick={() => leave(g.ids, true)}>Duyệt</button>
+                <button className="btn" disabled={busy} onClick={() => leave(g.ids, false)}>Từ chối</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="panel">
+        <h2>Đổi ca, tăng ca chờ duyệt ({reqs.length})</h2>
+        {reqs.length === 0 && <p className="note">Không có yêu cầu nào.</p>}
+        <ul className="hist">
+          {reqs.map(r => (
+            <li key={r.id} style={{ flexWrap: 'wrap' }}>
+              <span><b>{nm(r.employee_id)}</b><br />{r.kind === 'tang_ca' ? 'Tăng ca' : 'Đổi ca'} {weekday(r.work_date)} {dmy(r.work_date)}: <b className="t">{hhmm(r.start_at)}–{hhmm(r.end_at)}</b>
+                {r.reason && <><br /><span className="note">Lý do: {r.reason}</span></>}</span>
+              <span className="row" style={{ margin: 0 }}>
+                <button className="btn pri" disabled={busy} onClick={() => shift(r.id, true)}>Duyệt</button>
+                <button className="btn" disabled={busy} onClick={() => shift(r.id, false)}>Từ chối</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="note">Duyệt xong, lịch ca ngày đó đổi theo giờ xin và công được tính lại.</p>
+      </div>
+    </div>
+  )
+}

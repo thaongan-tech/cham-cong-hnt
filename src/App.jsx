@@ -6,12 +6,18 @@ const Duyet = lazy(() => import('./pages/Duyet.jsx'))
 const XepCa = lazy(() => import('./pages/XepCa.jsx'))
 const BangCong = lazy(() => import('./pages/BangCong.jsx'))
 const NhanVien = lazy(() => import('./pages/NhanVien.jsx'))
+const CuaToi = lazy(() => import('./pages/CuaToi.jsx'))
+const DuyetDon = lazy(() => import('./pages/DuyetDon.jsx'))
+const NgayLe = lazy(() => import('./pages/NgayLe.jsx'))
 
 const VIEWS = [
   { k: 'cham', n: 'Chấm công', roles: null, C: ChamCong },
+  { k: 'toi', n: 'Công của tôi', roles: null, C: CuaToi },
+  { k: 'don', n: 'Duyệt đơn', roles: ['quan_ly_cua_hang', 'quan_ly_chuoi', 'ke_toan', 'giam_doc'], C: DuyetDon },
   { k: 'duyet', n: 'Duyệt công', roles: ['quan_ly_cua_hang', 'quan_ly_chuoi', 'ke_toan', 'giam_doc'], C: Duyet },
   { k: 'xepca', n: 'Xếp ca', roles: ['quan_ly_cua_hang', 'quan_ly_chuoi', 'ke_toan', 'giam_doc'], C: XepCa },
   { k: 'bang', n: 'Bảng công tháng', roles: ['ke_toan', 'giam_doc'], C: BangCong },
+  { k: 'le', n: 'Ngày lễ', roles: ['quan_ly_cua_hang', 'quan_ly_chuoi', 'ke_toan', 'giam_doc'], C: NgayLe },
   { k: 'nv', n: 'Nhân viên', roles: ['ke_toan', 'giam_doc'], C: NhanVien },
 ]
 
