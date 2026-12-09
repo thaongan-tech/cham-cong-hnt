@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
+import Zalo from '../Zalo.jsx'
 
 const KIEU = [['hanh_chinh', 'Hành chính'], ['ca_7', 'Ca 7 giờ'], ['ca_8', 'Ca 8 giờ'], ['tai_xe', 'Tài xế 7,5 giờ'], ['truc_24_48', 'Trực 24/48'], ['truc_48_48', 'Trực 48/48'], ['co_dinh', 'Lương cố định']]
 const ROLE = [['nhan_vien', 'Nhân viên'], ['quan_ly_cua_hang', 'Quản lý cửa hàng'], ['quan_ly_chuoi', 'Quản lý chuỗi'], ['truong_bo_phan', 'Trưởng bộ phận'], ['ke_toan', 'Kế toán'], ['giam_doc', 'Giám đốc']]
@@ -45,7 +46,8 @@ export default function NhanVien() {
             {list.map(e => (
               <tr key={e.id}>
                 <td data-l="Mã">{e.code}</td>
-                <td data-l="Họ tên"><b>{e.full_name}</b><br /><span className="note">{e.title}</span></td>
+                <td data-l="Họ tên"><b>{e.full_name}</b><br /><span className="note">{e.title}</span>
+                  <input aria-label="Tên trong file lương" title="Tên trong file lương Excel cũ" placeholder="Tên trong file lương" defaultValue={e.ten_excel || ''} style={{ display: 'block', marginTop: 4, minHeight: 32, fontSize: 13, width: '100%' }} onBlur={x => (x.target.value.trim() || null) !== (e.ten_excel || null) && patch(e, { ten_excel: x.target.value.trim() || null })} /></td>
                 <td data-l="Điện thoại" className="t">{e.phone}</td>
                 <td data-l="Vai trò"><select value={e.role} onChange={x => patch(e, { role: x.target.value })}>{ROLE.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></td>
                 <td data-l="Điểm chính"><select value={e.main_site || ''} onChange={x => patch(e, { main_site: x.target.value })}>{sites.map(s => <option key={s.code} value={s.code}>{s.code}</option>)}</select></td>
@@ -57,6 +59,8 @@ export default function NhanVien() {
           </tbody>
         </table>
       </div>
+      <p className="note">Ô "Tên trong file lương": chỉ điền khi tên trong file lương Excel cũ khác họ tên (ví dụ Nguyễn T. Thảo Ngân), để nút Excel mẫu cũ khớp công thức của kế toán.</p>
+      <Zalo />
     </div>
   )
 }

@@ -54,6 +54,8 @@ export default function BangCong({ me }) {
   useEffect(() => { load() }, [month])
 
   async function toggleLock() {
+    const mm = month.slice(5, 7) + '/' + month.slice(0, 4)
+    if (!confirm(locked ? `Mở lại tháng ${mm}? Quản lý sẽ sửa, duyệt công tháng này được trở lại.` : `Chốt công tháng ${mm}? Sau khi chốt, không ai sửa được công, đơn nghỉ, lịch ca của tháng này cho tới khi mở lại.`)) return
     const q = locked ? sb.from('month_locks').delete().eq('month', month) : sb.from('month_locks').insert({ month, locked_by: me.id })
     const { error } = await q; if (error) setErr(error.message); else load()
   }
@@ -105,6 +107,75 @@ export default function BangCong({ me }) {
     ws3.views = [{ state: 'frozen', ySplit: 1 }]
     const buf = await wb.xlsx.writeBuffer()
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `bang-cong-${month.slice(0, 7)}.xlsx`; a.click()
+  }
+
+  // Bảng chấm công đúng mẫu file lương cũ của kế toán (sheet T12, vùng tên CCT12_26 cho công thức VLOOKUP)
+  async function exportMauCu() {
+    setErr('')
+    const hol = await sb.from('holidays').select('day,paid').gte('day', month).lte('day', days[n - 1])
+    const H = new Set((hol.data || []).filter(h => h.paid).map(h => h.day))
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    const mm = month.slice(5, 7), yy = month.slice(2, 4), sh = 'T' + Number(mm)
+    const ws = wb.addWorksheet(sh, { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+    const font = { name: 'Times New Roman', size: 10 }
+    const TH = ['C.Nhật', 'T.Hai', 'T.Ba', 'T.Tư', 'T.Năm', 'T.Sáu', 'T.Bảy']
+    const CA = ['ca_7', 'ca_8', 'tai_xe']
+    const KH = { phep_co_luong: 'P', nua_ngay_co_luong: 'P/2', khong_luong: 'Ro', nua_ngay_khong_luong: 'Ro/2' }
+    ws.getCell('A1').value = 'BẢNG CHẤM CÔNG'
+    ws.getCell('A2').value = 'CÔNG TY TNHH TM - GN VẬN TẢI HNT'
+    ws.getCell('A3').value = `Tháng ${mm} năm ${month.slice(0, 4)}`
+    ws.getCell('D4').value = Number(mm); ws.getCell('E4').value = Number(month.slice(0, 4))
+    ws.getCell('A5').value = 'Số TT'; ws.getCell('B5').value = 'Họ và tên'; ws.getCell('C5').value = 'Chức danh'
+    ws.getCell('D5').value = 'Ngày trong tháng / thứ trong tuần'; ws.getCell('AH5').value = 'Quy ra công'
+    const H6 = { AH6: 'Công ngày', AI6: 'Công thứ 7', AJ6: 'Nửa buổi', AK6: 'Lương sản phẩm', AL6: 'Lương thời gian', AM6: 'Ghi chú' }
+    for (const k in H6) ws.getCell(k).value = H6[k]
+    days.forEach((d, i) => { ws.getCell(6, 4 + i).value = Number(d.slice(8)); ws.getCell(7, 4 + i).value = TH[new Date(d + 'T12:00:00+07:00').getUTCDay()] })
+    let r = 8
+    for (const e of data.emps) {
+      const p = data.P[e.id] || {}
+      const row = ws.getRow(r)
+      row.getCell(1).value = r - 7
+      row.getCell(2).value = e.ten_excel || e.full_name
+      row.getCell(3).value = e.title || ''
+      days.forEach((d, i) => {
+        const a = data.A[e.id + '|' + d], l = data.L[e.id + '|' + d]
+        let v = null
+        if (l) v = KH[l.loai]
+        else if (a && !a.absent) {
+          if (CA.includes(e.kieu)) v = +(a.worked_min / 60).toFixed(1)
+          else if (e.kieu.startsWith('truc') || Number(a.cong) >= 1) v = '+'
+          else if (Number(a.cong) > 0) v = '-'
+        } else if (H.has(d)) v = 'NL'
+        row.getCell(4 + i).value = v
+      })
+      row.getCell(34).value = { formula: `COUNTIF(D${r}:AG${r},"+")` }
+      row.getCell(35).value = { formula: `COUNTIF(D${r}:AG${r},"-")` }
+      row.getCell(36).value = { formula: `AI${r}/2` }
+      row.getCell(37).value = { formula: `IF(AH${r}+AJ${r}>0,AH${r}+AJ${r},"")` }
+      row.getCell(38).value = Number(p.cong ?? 0)
+      row.getCell(39).value = CA.includes(e.kieu) ? 'ô ngày = số giờ làm' : e.kieu === 'co_dinh' ? 'lương cố định' : null
+      r++
+    }
+    const last = r - 1
+    ws.getCell(`B${r}`).value = 'Tổng cộng'; ws.getCell(`AL${r}`).value = { formula: `SUM(AL8:AL${last})` }
+    r += 2
+    ws.getCell(`B${r++}`).value = 'Ký hiệu: + cả ngày, - nửa ngày, P phép có lương, P/2 phép nửa ngày, Ro việc riêng không lương, NL nghỉ lễ hưởng lương, ô trống = nghỉ hoặc vắng, số = giờ làm (nhân viên ca).'
+    ws.getCell(`B${r++}`).value = `Cột AL (Lương thời gian) là số công app đã tính, gồm phép, lễ, trừ trễ. Công thức VLOOKUP(tên, CCT${mm}_${yy}, 37, 0) trong bảng lương lấy đúng cột này.`
+    ws.eachRow(row => row.eachCell(c => { c.font = { ...font, bold: row.number <= 7 } }))
+    ws.getCell('A1').font = { ...font, size: 14, bold: true }
+    ws.getColumn(1).width = 5; ws.getColumn(2).width = 26; ws.getColumn(3).width = 16; ws.getColumn(39).width = 20
+    for (let i = 4; i <= 33; i++) ws.getColumn(i).width = 5
+    for (let i = 34; i <= 38; i++) ws.getColumn(i).width = 9
+    const thin = { style: 'thin' }
+    for (let y = 5; y <= last; y++) for (let x = 1; x <= 39; x++) {
+      const c = ws.getCell(y, x); c.border = { top: thin, left: thin, bottom: thin, right: thin }
+      if (y >= 6 && x >= 4 && x <= 38) c.alignment = { horizontal: 'center' }
+    }
+    ws.views = [{ state: 'frozen', xSplit: 3, ySplit: 7 }]
+    wb.definedNames.add(`'${sh}'!$B$8:$AL$${last}`, `CCT${mm}_${yy}`)
+    const buf = await wb.xlsx.writeBuffer()
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `cham-cong-mau-cu-${sh}-${month.slice(0, 4)}.xlsx`; a.click()
   }
 
   // Phiếu lương: mỗi nhân viên một trang, để in hoặc gửi riêng từng người
@@ -172,10 +243,11 @@ export default function BangCong({ me }) {
         <div><label htmlFor="m">Tháng</label><input id="m" type="month" value={month.slice(0, 7)} onChange={e => setMonth(e.target.value + '-01')} /></div>
         <button className="btn" onClick={exportXlsx}>Tải Excel</button>
         <button className="btn" onClick={exportPayslips}>Phiếu lương</button>
-        <button className="btn" onClick={toggleLock}>{locked ? 'Mở khoá sổ' : 'Khoá sổ tháng'}</button>
+        <button className="btn" onClick={exportMauCu}>Excel mẫu cũ</button>
+        <button className="btn" onClick={toggleLock}>{locked ? 'Mở lại tháng' : 'Chốt công tháng'}</button>
         {busy && <span className="note">Đang cập nhật…</span>}
       </div>
-      {locked && <p className="note">Tháng đã khoá: quản lý không sửa hay duyệt được nữa.</p>}
+      {locked && <p><span className="chip ok">Tháng đã chốt công: không ai sửa được công, đơn nghỉ, lịch ca của tháng này.</span></p>}
       {err && <p className="err">{err}</p>}
       {/* Điện thoại: danh sách gọn, mỗi người một dòng */}
       <div className="panel mob">

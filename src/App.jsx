@@ -11,11 +11,13 @@ const DuyetDon = lazy(() => import('./pages/DuyetDon.jsx'))
 const NgayLe = lazy(() => import('./pages/NgayLe.jsx'))
 const LichLam = lazy(() => import('./pages/LichLam.jsx'))
 const TienCong = lazy(() => import('./pages/TienCong.jsx'))
+const TongQuan = lazy(() => import('./pages/TongQuan.jsx'))
 
 const QL = ['quan_ly_cua_hang', 'quan_ly_chuoi', 'truong_bo_phan', 'ke_toan', 'giam_doc']
 
 const VIEWS = [
   { k: 'cham', n: 'Chấm công', roles: null, C: ChamCong },
+  { k: 'tq', n: 'Tổng quan', roles: QL, C: TongQuan },
   { k: 'toi', n: 'Công của tôi', roles: null, C: CuaToi },
   { k: 'lich', n: 'Lịch làm', roles: null, C: LichLam },
   { k: 'tien', n: 'Tiền công', roles: null, C: TienCong },

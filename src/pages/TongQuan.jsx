@@ -1,0 +1,76 @@
+import { useEffect, useState } from 'react'
+import { sb } from '../supabase.js'
+import { todayVN, dmy, weekday, hhmm } from '../lib/time.js'
+
+const NGHI = { phep_co_luong: 'Nghỉ phép', nua_ngay_co_luong: 'Phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
+
+// Tổng quan một ngày: ai đã vào ca, ai trễ, ai chưa vào, ai nghỉ; số đơn đang chờ duyệt
+export default function TongQuan({ me }) {
+  const today = todayVN()
+  const [day, setDay] = useState(today)
+  const [rows, setRows] = useState(null)
+  const [cho, setCho] = useState({ don: 0, ca: 0, cong: 0 })
+  const [err, setErr] = useState('')
+
+  async function load() {
+    setErr('')
+    const [t, l, r, a] = await Promise.all([
+      sb.rpc('tong_quan', { d: day }),
+      sb.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
+      sb.from('shift_requests').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
+      sb.from('attendance_days').select('employee_id', { count: 'exact', head: true }).eq('status', 'cho_duyet').eq('absent', false).neq('employee_id', me.id).eq('work_date', day),
+    ])
+    if (t.error) return setErr(t.error.message)
+    setRows(t.data || []); setCho({ don: l.count || 0, ca: r.count || 0, cong: a.count || 0 })
+  }
+  useEffect(() => { load(); if (day !== today) return; const id = setInterval(load, 60_000); return () => clearInterval(id) }, [day])
+
+  if (!rows) return <p className="note">{err || 'Đang tải…'}</p>
+  const now = Date.now()
+  const coLich = rows.filter(r => !r.off)
+  const nghi = rows.filter(r => r.nghi)
+  const vao = coLich.filter(r => r.in_at)
+  const tre = vao.filter(r => r.late_min > 0)
+  const chua = coLich.filter(r => !r.in_at && !r.nghi && (r.absent || (r.s && new Date(r.s).getTime() <= now)))
+  const sap = coLich.filter(r => !r.in_at && !r.nghi && !r.absent && r.s && new Date(r.s).getTime() > now)
+  const dangLam = vao.filter(r => !r.out_at)
+
+  const List = ({ title, items, right, cls }) => (
+    <div className="panel">
+      <h2>{title} ({items.length})</h2>
+      {items.length === 0 ? <p className="note" style={{ margin: 0 }}>Không có ai.</p> : (
+        <ul className="hist">{items.map(r => <li key={r.employee_id}><span><b>{r.full_name}</b><br /><span className="note">{r.site}</span></span><span className={cls} style={{ textAlign: 'right' }}>{right(r)}</span></li>)}</ul>
+      )}
+    </div>
+  )
+
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <div className="row" style={{ margin: 0 }}>
+        <div><label htmlFor="tqd">Ngày</label><input id="tqd" type="date" value={day} max={today} onChange={e => e.target.value && setDay(e.target.value)} /></div>
+        <span className="note">{weekday(day)} {dmy(day)}{day === today ? ' · tự cập nhật mỗi phút' : ''}</span>
+      </div>
+      {err && <p className="err">{err}</p>}
+      <div className="kpis">
+        <div className="kpi"><b>{vao.length}/{coLich.length - nghi.length}</b><span>đã vào ca / cần đi làm</span></div>
+        <div className="kpi"><b className={tre.length ? 'late' : ''}>{tre.length}</b><span>đi trễ</span></div>
+        <div className="kpi"><b className={chua.length ? 'late' : ''}>{chua.length}</b><span>{day === today ? 'quá giờ chưa vào' : 'vắng'}</span></div>
+        <div className="kpi"><b>{nghi.length}</b><span>nghỉ phép</span></div>
+      </div>
+      {(cho.don + cho.ca + cho.cong) > 0 && (
+        <div className="panel row" style={{ margin: 0, justifyContent: 'space-between' }}>
+          <span>Đang chờ bạn duyệt: <b>{cho.don}</b> ngày nghỉ, <b>{cho.ca}</b> đơn đổi ca, <b>{cho.cong}</b> lượt công ngày này.</span>
+          <span className="row" style={{ margin: 0 }}>
+            <button className="btn pri" onClick={() => { location.hash = 'don' }}>Duyệt đơn</button>
+            <button className="btn" onClick={() => { location.hash = 'duyet' }}>Duyệt công</button>
+          </span>
+        </div>
+      )}
+      <List title={day === today ? 'Quá giờ chưa vào ca' : 'Vắng'} items={chua} cls="late" right={r => r.s ? 'ca ' + hhmm(r.s) : 'vắng'} />
+      <List title="Đi trễ" items={tre} cls="late" right={r => `vào ${hhmm(r.in_at)} · trễ ${r.late_min}′`} />
+      {day === today && <List title="Đang làm" items={dangLam} right={r => 'vào ' + hhmm(r.in_at)} />}
+      {day === today && sap.length > 0 && <List title="Chưa tới giờ vào ca" items={sap} right={r => 'ca ' + hhmm(r.s)} />}
+      <List title="Nghỉ phép" items={nghi} right={r => NGHI[r.nghi] || r.nghi} />
+    </div>
+  )
+}
