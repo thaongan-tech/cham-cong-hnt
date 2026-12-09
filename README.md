@@ -20,7 +20,7 @@ Quy tắc tính công nằm trong cơ sở dữ liệu (`supabase/02_logic.sql`)
 
 ### 1. Supabase
 1. Vào supabase.com, tạo project `cham-cong-hnt`, vùng Singapore.
-2. Mở **SQL Editor**, dán và chạy lần lượt: `supabase/schema.sql`, rồi `supabase/02_logic.sql`.
+2. Mở **SQL Editor**, dán và chạy lần lượt: `supabase/schema.sql`, `supabase/02_logic.sql`, rồi `supabase/03_grants.sql`.
 3. Chạy file dữ liệu thật `seed-du-lieu-that.sql` (Claude gửi riêng, không nằm trong GitHub).
 4. Mở **Table Editor > sites**, điền `lat`, `lng` cho 7 điểm (Google Maps: nhấn giữ đúng cửa vào, chép 2 số).
 5. **Authentication > Providers > Email**: tắt "Confirm email".
