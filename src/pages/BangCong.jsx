@@ -158,7 +158,7 @@ export default function BangCong({ me }) {
   const tot = data.emps.reduce((s, e) => s + Number(data.P[e.id]?.luong || 0), 0)
   const pend = Object.values(data.A).filter(a => a.status === 'cho_duyet' && !a.absent).length
   const vang = Object.values(data.A).filter(a => a.absent).length
-  let lastDept = null
+  let lastDept = null, lastMob = null
 
   return (
     <div>
@@ -177,7 +177,23 @@ export default function BangCong({ me }) {
       </div>
       {locked && <p className="note">Tháng đã khoá: quản lý không sửa hay duyệt được nữa.</p>}
       {err && <p className="err">{err}</p>}
-      <div className="panel scroll">
+      {/* Điện thoại: danh sách gọn, mỗi người một dòng */}
+      <div className="panel mob">
+        <ul className="hist">
+          {data.emps.map(e => {
+            const p = data.P[e.id] || {}
+            const v = days.filter(d => data.A[e.id + '|' + d]?.absent).length
+            const g = e.department !== lastMob ? (lastMob = e.department, <li key={'g' + e.department} className="note" style={{ fontWeight: 800, paddingTop: 14 }}>{data.depts[e.department] || 'Chưa xếp bộ phận'}</li>) : null
+            return [g, (
+              <li key={e.id} style={{ flexWrap: 'wrap' }}>
+                <span><b>{e.full_name}</b><br /><span className="note">{KIEU[e.kieu]}{v > 0 && <span className="late"> · vắng {v}</span>}</span></span>
+                <span style={{ textAlign: 'right' }}><b>{Number(p.cong ?? 0).toLocaleString('vi-VN')}</b>/{Number(p.chuan ?? 0)} công<br /><span className="note">{p.luong != null ? vnd(p.luong) : 'chưa có mức lương'}</span></span>
+              </li>)]
+          })}
+        </ul>
+        <p className="note">Xem chi tiết từng ngày: bấm Tải Excel, hoặc mở trên máy tính.</p>
+      </div>
+      <div className="panel scroll desk">
         <table>
           <thead><tr><th>Nhân viên</th>{days.map(d => <th key={d} className="c">{d.slice(8)}<br /><span className="note">{weekday(d)}</span></th>)}<th className="n">Công</th><th className="n">Chuẩn</th><th className="n">Lương tạm tính</th></tr></thead>
           <tbody>
