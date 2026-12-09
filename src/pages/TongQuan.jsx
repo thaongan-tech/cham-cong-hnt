@@ -1,6 +1,35 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
-import { todayVN, dmy, weekday, hhmm } from '../lib/time.js'
+import { todayVN, dmy, weekday, hhmm, monthStart, addDays, daysInMonth } from '../lib/time.js'
+import { NutChon } from '../lib/ui.jsx'
+import { GioLam, useNguong } from '../lib/gioLam.jsx'
+
+// Giờ làm cả tháng của từng người: thực tế (theo chấm công) hoặc theo lịch xếp
+function GioThang() {
+  const today = todayVN()
+  const [m, setM] = useState(monthStart(today))
+  const [xem, setXem] = useState('lam')
+  const [rows, setRows] = useState(null); const [err, setErr] = useState('')
+  const [nguong] = useNguong()
+  useEffect(() => {
+    const cuoi = addDays(m, daysInMonth(m) - 1)
+    setRows(null); setErr('')
+    sb.rpc('gio_lam', { d1: m, d2: cuoi }).then(({ data, error }) => error ? setErr(error.message) : setRows(data || []))
+  }, [m])
+  const data = (rows || []).map(r => ({ ...r, gio: Number(xem === 'lam' ? r.gio_lam : r.gio_xep) }))
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <div className="row" style={{ margin: 0 }}>
+        <div><label htmlFor="gm">Giờ làm tháng</label><input id="gm" type="month" value={m.slice(0, 7)} max={today.slice(0, 7)} onChange={e => e.target.value && setM(e.target.value + '-01')} /></div>
+        <NutChon value={xem} onChange={setXem} options={[['lam', 'Giờ làm thực tế'], ['xep', 'Giờ theo lịch xếp']]} />
+      </div>
+      {err && <p className="err">{err}</p>}
+      {!rows ? <p className="note">Đang tải…</p> : data.length > 1 &&
+        <GioLam rows={data} nguong={nguong} tieuDe={xem === 'lam' ? 'Giờ làm thực tế (theo chấm công)' : 'Giờ theo lịch xếp ca'}
+          ghiChu={`So từng người với trung bình cùng cửa hàng / bộ phận. Lệch quá ${nguong}% thì app gợi ý điều chỉnh lịch. Người nghỉ phép dài ngày có thể bị báo ít giờ, quản lý tự xem xét.`} />}
+    </div>
+  )
+}
 
 const NGHI = { phep_co_luong: 'Nghỉ phép', nua_ngay_co_luong: 'Phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
 
@@ -71,6 +100,7 @@ export default function TongQuan({ me }) {
       {day === today && <List title="Đang làm" items={dangLam} right={r => 'vào ' + hhmm(r.in_at)} />}
       {day === today && sap.length > 0 && <List title="Chưa tới giờ vào ca" items={sap} right={r => 'ca ' + hhmm(r.s)} />}
       <List title="Nghỉ phép" items={nghi} right={r => NGHI[r.nghi] || r.nghi} />
+      <GioThang />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { hhmm, todayVN, addDays, dmy, weekday, vnISO } from '../lib/time.js'
+import { GioChon, LY_DO_SUA } from '../lib/ui.jsx'
 
 export default function Duyet({ me }) {
   const [day, setDay] = useState(addDays(todayVN(), -1))
@@ -42,7 +43,8 @@ export default function Duyet({ me }) {
     if (error) setErr(error.message); else load()
   }
   async function saveEdit() {
-    const { e, i, o, reason } = edit
+    const { e, i, o } = edit; const reason = (edit.reason || '').trim()
+    if (!reason) return setErr('Chọn lý do sửa giờ.')
     const { error } = await sb.rpc('edit_day', { emp: e.id, d: day, i: i ? vnISO(day, i) : null, o: o ? vnISO(o < i ? addDays(day, 1) : day, o) : null, reason })
     if (error) setErr(error.message); else { setEdit(null); load() }
   }
@@ -72,15 +74,18 @@ export default function Duyet({ me }) {
                     {[pin, pout].filter(Boolean).map(x => <a key={x.photo_path} href={photos[x.photo_path]} target="_blank" rel="noreferrer"><img className="av" src={photos[x.photo_path]} alt={x.kind} /></a>)}
                   </td>
                   <td data-l="Nhân viên"><b>{e.full_name}</b><br /><span className="note">{e.title}{a?.edit_reason ? ' · đã sửa: ' + a.edit_reason : ''}</span></td>
-                  <td data-l="Vào" className="t">{isEd ? <input type="time" className="cell-in" value={edit.i} onChange={x => setEdit({ ...edit, i: x.target.value })} /> : a?.absent ? '—' : hhmm(a?.in_at || pin?.at)}</td>
-                  <td data-l="Ra" className="t">{isEd ? <input type="time" className="cell-in" value={edit.o} onChange={x => setEdit({ ...edit, o: x.target.value })} /> : a?.absent ? '—' : (a?.out_at ? hhmm(a.out_at) : '…')}</td>
+                  <td data-l="Vào" className="t">{isEd ? <GioChon id="ei" value={edit.i} from="00:00" onChange={v => setEdit({ ...edit, i: v })} /> : a?.absent ? '—' : hhmm(a?.in_at || pin?.at)}</td>
+                  <td data-l="Ra" className="t">{isEd ? <GioChon id="eo" value={edit.o} from="00:00" onChange={v => setEdit({ ...edit, o: v })} /> : a?.absent ? '—' : (a?.out_at ? hhmm(a.out_at) : '…')}</td>
                   <td data-l="Trễ/sớm" className={'n' + (a && e.deduct_late && a.late_min + a.early_min ? ' late' : '')}>{a ? a.late_min + a.early_min + '′' : ''}</td>
                   <td data-l="Cách" className="n">{pin?.distance_m != null ? pin.distance_m + ' m' : '—'}</td>
                   <td data-l="Công" className="n">{a ? Number(a.cong).toFixed(2) : ''}</td>
                   <td data-l="Trạng thái">{a?.absent ? <span className="chip bad">Vắng</span> : a?.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : <span className="chip wait">Chờ duyệt</span>}</td>
                   <td>
                     {isEd ? <div style={{ display: 'grid', gap: 6 }}>
-                      <input placeholder="Lý do sửa" value={edit.reason} onChange={x => setEdit({ ...edit, reason: x.target.value })} />
+                      <select aria-label="Lý do sửa" value={LY_DO_SUA.includes(edit.reason) ? edit.reason : (edit.reason ? 'khac' : '')} onChange={x => setEdit({ ...edit, reason: x.target.value === 'khac' ? ' ' : x.target.value })}>
+                        <option value="">— Chọn lý do sửa —</option>{LY_DO_SUA.map(l => <option key={l}>{l}</option>)}<option value="khac">Lý do khác…</option>
+                      </select>
+                      {edit.reason && !LY_DO_SUA.includes(edit.reason) && <input placeholder="Ghi lý do" value={edit.reason.trim()} onChange={x => setEdit({ ...edit, reason: x.target.value || ' ' })} />}
                       <div style={{ display: 'flex', gap: 6 }}><button className="btn pri" onClick={saveEdit}>Lưu</button><button className="btn" onClick={() => setEdit(null)}>Huỷ</button></div>
                     </div> : <div style={{ display: 'flex', gap: 6 }}>
                       {a && !a.absent && a.status !== 'da_duyet' && <button className="btn pri" onClick={() => approve([e.id])}>Duyệt</button>}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { hhmm, dmy, weekday } from '../lib/time.js'
+import { moFile } from '../lib/ui.jsx'
 
 const LOAI = { phep_co_luong: 'Nghỉ phép cả ngày', nua_ngay_co_luong: 'Nghỉ phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
 
@@ -44,8 +45,8 @@ export default function DuyetDon({ me }) {
   const groups = []
   for (const l of [...leaves].sort((a, b) => a.employee_id.localeCompare(b.employee_id) || a.day.localeCompare(b.day))) {
     const g = groups[groups.length - 1]
-    if (g && g.emp === l.employee_id && g.loai === l.loai && new Date(l.day) - new Date(g.to) === 864e5) { g.to = l.day; g.ids.push(l.id) }
-    else groups.push({ emp: l.employee_id, loai: l.loai, from: l.day, to: l.day, ids: [l.id], note: l.note })
+    if (g && g.emp === l.employee_id && g.loai === l.loai && g.file === l.dinh_kem && new Date(l.day) - new Date(g.to) === 864e5) { g.to = l.day; g.ids.push(l.id) }
+    else groups.push({ emp: l.employee_id, loai: l.loai, from: l.day, to: l.day, ids: [l.id], note: l.note, buoi: l.buoi, file: l.dinh_kem })
   }
   const nm = (id) => names[id]?.full_name || '…'
 
@@ -58,8 +59,9 @@ export default function DuyetDon({ me }) {
         <ul className="hist">
           {groups.map(g => (
             <li key={g.ids[0]} style={{ flexWrap: 'wrap' }}>
-              <span><b>{nm(g.emp)}</b><br />{LOAI[g.loai]}: {weekday(g.from)} {dmy(g.from)}{g.to !== g.from && <> đến {weekday(g.to)} {dmy(g.to)} ({g.ids.length} ngày)</>}
+              <span><b>{nm(g.emp)}</b><br />{LOAI[g.loai]}{g.buoi ? (g.buoi === 'sang' ? ' (buổi sáng)' : ' (buổi chiều)') : ''}: {weekday(g.from)} {dmy(g.from)}{g.to !== g.from && <> đến {weekday(g.to)} {dmy(g.to)} ({g.ids.length} ngày)</>}
                 {g.note && <><br /><span className="note">Lý do: {g.note}</span></>}
+                {g.file && <><br /><button className="btn" onClick={() => moFile(g.file)}>📎 Xem file đính kèm</button></>}
                 {left[g.emp] != null && <><br /><span className={Number(left[g.emp]) < g.ids.length && g.loai.includes('co_luong') ? 'late' : 'note'}>Phép năm còn {Number(left[g.emp])} ngày</span></>}</span>
               <span className="row" style={{ margin: 0 }}>
                 <button className="btn pri" disabled={busy} onClick={() => leave(g.ids, true)}>Duyệt</button>
@@ -76,7 +78,8 @@ export default function DuyetDon({ me }) {
           {reqs.map(r => (
             <li key={r.id} style={{ flexWrap: 'wrap' }}>
               <span><b>{nm(r.employee_id)}</b><br />{r.kind === 'tang_ca' ? 'Tăng ca' : 'Đổi ca'} {weekday(r.work_date)} {dmy(r.work_date)}: <b className="t">{hhmm(r.start_at)}–{hhmm(r.end_at)}</b>
-                {r.reason && <><br /><span className="note">Lý do: {r.reason}</span></>}</span>
+                {r.reason && <><br /><span className="note">Lý do: {r.reason}</span></>}
+                {r.dinh_kem && <><br /><button className="btn" onClick={() => moFile(r.dinh_kem)}>📎 Xem file đính kèm</button></>}</span>
               <span className="row" style={{ margin: 0 }}>
                 <button className="btn pri" disabled={busy} onClick={() => shift(r.id, true)}>Duyệt</button>
                 <button className="btn" disabled={busy} onClick={() => shift(r.id, false)}>Từ chối</button>

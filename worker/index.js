@@ -2,6 +2,7 @@
 import { onRequestPost as createUser } from '../functions/api/create-user.js'
 import { onRequestGet as config } from '../functions/api/config.js'
 import { onRequestPost as docLe } from '../functions/api/doc-le.js'
+import { onRequestPost as xoaChayThu } from '../functions/api/xoa-chay-thu.js'
 import { onRequestGet as pushKey } from '../functions/api/push-key.js'
 import { nhacChamCong } from '../functions/_lib/nhac.js'
 
@@ -10,6 +11,7 @@ const ROUTES = {
   'POST /api/create-user': createUser,
   'POST /api/doc-le': docLe,
   'GET /api/push-key': pushKey,
+  'POST /api/xoa-chay-thu': xoaChayThu,
 }
 
 export default {

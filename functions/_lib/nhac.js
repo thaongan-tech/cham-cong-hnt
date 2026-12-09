@@ -15,6 +15,9 @@ async function push(admin, vapid, origin, sub, msg) {
 
 export async function nhacChamCong(env) {
   const { admin, vapid, origin } = await vapidKeys(env)
+  // Công tắc chung của công ty (mục Nhân viên): tắt thì không nhắc, không báo ai
+  const { data: bat } = await admin.from('cai_dat').select('v').eq('k', 'thong_bao_bat').maybeSingle()
+  if (bat?.v === 'khong') return
   const { data, error } = await admin.rpc('can_nhac')
   if (error) console.log('can_nhac lỗi', error.message)
   for (const r of data || []) {

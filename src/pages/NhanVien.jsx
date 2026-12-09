@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import Zalo from '../Zalo.jsx'
+import CaiDat from '../CaiDat.jsx'
 
 const KIEU = [['hanh_chinh', 'Hành chính'], ['ca_7', 'Ca 7 giờ'], ['ca_8', 'Ca 8 giờ'], ['tai_xe', 'Tài xế 7,5 giờ'], ['truc_24_48', 'Trực 24/48'], ['truc_48_48', 'Trực 48/48'], ['co_dinh', 'Lương cố định']]
 const ROLE = [['nhan_vien', 'Nhân viên'], ['quan_ly_cua_hang', 'Quản lý cửa hàng'], ['quan_ly_chuoi', 'Quản lý chuỗi'], ['truong_bo_phan', 'Trưởng bộ phận'], ['ke_toan', 'Kế toán'], ['giam_doc', 'Giám đốc']]
 
-export default function NhanVien() {
+export default function NhanVien({ me }) {
   const [emps, setEmps] = useState([])
   const [sites, setSites] = useState([])
   const [q, setQ] = useState('')
@@ -60,6 +61,7 @@ export default function NhanVien() {
         </table>
       </div>
       <p className="note">Ô "Tên trong file lương": chỉ điền khi tên trong file lương Excel cũ khác họ tên (ví dụ Nguyễn T. Thảo Ngân), để nút Excel mẫu cũ khớp công thức của kế toán.</p>
+      <CaiDat me={me} />
       <Zalo />
     </div>
   )
