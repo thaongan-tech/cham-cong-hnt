@@ -87,6 +87,22 @@ export default function BangCong({ me }) {
     }
     ws2.getRow(1).font = { bold: true }; ws2.columns.forEach((c, i) => { c.width = [8, 24, 16, 11, 6][i] || 11 }); ws2.getColumn(15).width = 22; ws2.getColumn(16).width = 30
     ws2.views = [{ state: 'frozen', ySplit: 1 }]
+
+    // Sheet 3: tổng hợp đi trễ, về sớm trong tháng
+    const HRS = { ca_7: 7, ca_8: 8, tai_xe: 7.5, hanh_chinh: 8 }
+    const ws3 = wb.addWorksheet('Trễ, về sớm')
+    ws3.addRow(['Mã NV', 'Họ tên', 'Bộ phận', 'Số lần trễ', 'Phút trễ', 'Số lần về sớm', 'Phút về sớm', 'Tổng phút', 'Cách xử lý', 'Công bị trừ (ước tính)'])
+    for (const e of data.emps) {
+      let nl = 0, ml = 0, ne = 0, me2 = 0
+      for (const d of days) { const a = data.A[e.id + '|' + d]; if (!a || a.absent) continue; if (a.late_min > 0) { nl++; ml += a.late_min } if (a.early_min > 0) { ne++; me2 += a.early_min } }
+      if (!nl && !ne) continue
+      const h = Number(e.hours_per_day) || HRS[e.kieu] || 8
+      ws3.addRow([e.code, e.full_name, data.depts[e.department], nl, ml, ne, me2, ml + me2,
+        e.deduct_late ? 'Trừ công theo phút' : 'Chỉ ghi nhận', e.deduct_late ? +((ml + me2) / 60 / h).toFixed(3) : 0])
+    }
+    if (ws3.rowCount === 1) ws3.addRow(['', 'Tháng này chưa có ai đi trễ hoặc về sớm'])
+    ws3.getRow(1).font = { bold: true }; ws3.columns.forEach((c, i) => { c.width = [8, 24, 16][i] || 13 }); ws3.getColumn(9).width = 20
+    ws3.views = [{ state: 'frozen', ySplit: 1 }]
     const buf = await wb.xlsx.writeBuffer()
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `bang-cong-${month.slice(0, 7)}.xlsx`; a.click()
   }
