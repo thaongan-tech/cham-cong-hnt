@@ -8,3 +8,5 @@ grant execute on all functions in schema public to authenticated, service_role;
 alter default privileges in schema public grant select, insert, update, delete on tables to authenticated, service_role;
 alter default privileges in schema public grant usage, select on sequences to authenticated, service_role;
 alter default privileges in schema public grant execute on functions to authenticated, service_role;
+-- Hàm nội bộ: nhân viên không được gọi trực tiếp
+revoke execute on function mark_absent(date), recompute_day(uuid, date) from public, anon, authenticated;

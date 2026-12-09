@@ -15,7 +15,7 @@ export default function Duyet({ me }) {
 
   async function load() {
     setErr('')
-    await sb.rpc('mark_absent', { d: day })
+    await sb.rpc('mark_absent_range', { d1: day, d2: day })
     const [emps, att, pun] = await Promise.all([
       sb.from('employees').select('id,code,full_name,title,main_site,kieu,deduct_late').eq('active', true).neq('id', me.id).neq('kieu', 'co_dinh'),
       sb.from('attendance_days').select('*').eq('work_date', day),
