@@ -29,6 +29,8 @@ export default function NgayLe({ me }) {
   const [pick, setPick] = useState('')
   const [add, setAdd] = useState({ day: '', name: '' })
   const [draft, setDraft] = useState(null)
+  const [ai, setAi] = useState(false)
+  useEffect(() => { fetch('/api/config').then(r => r.json()).then(c => setAi(!!c.ai)).catch(() => {}) }, [])
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
 
   async function load() {
@@ -89,7 +91,7 @@ export default function NgayLe({ me }) {
       <div className="row" style={{ margin: 0 }}>
         <div><label htmlFor="y">Năm</label>
           <select id="y" value={year} onChange={e => setYear(Number(e.target.value))}>{[year - 1, year, year + 1].map(y => <option key={y}>{y}</option>)}</select></div>
-        {office && <>
+        {office && ai && <>
           <input id="up" type="file" accept=".pdf,.docx,.doc,image/*" hidden onChange={upload} />
           <button className="btn pri" disabled={busy} onClick={() => document.getElementById('up').click()}>{busy ? 'Đang đọc…' : 'Tải file thông báo nghỉ lễ'}</button>
         </>}
