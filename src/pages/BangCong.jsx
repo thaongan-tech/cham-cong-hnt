@@ -3,6 +3,15 @@ import { sb } from '../supabase.js'
 import { todayVN, monthStart, daysInMonth, weekday, vnd, addDays } from '../lib/time.js'
 
 const KIEU = { hanh_chinh: 'Hành chính', ca_7: 'Ca 7 giờ', ca_8: 'Ca 8 giờ', tai_xe: 'Tài xế 7,5 giờ', truc_24_48: 'Trực 24/48', truc_48_48: 'Trực 48/48', co_dinh: 'Lương cố định' }
+// Supabase trả tối đa 1000 dòng mỗi lần: lấy từng trang cho đủ cả tháng
+async function all(q) {
+  const out = []
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await q().range(i, i + 999)
+    if (error) return { data: out, error }
+    out.push(...data); if (data.length < 1000) return { data: out }
+  }
+}
 const DEPT_ORDER = ['BGD', 'KT', 'CT', 'OPS', 'DEPOT', 'KSF_CH', 'KSF_MKT', 'KSF_GH']
 
 function sym(e, a, leave) {
@@ -27,7 +36,7 @@ export default function BangCong({ me }) {
     await sb.rpc('mark_absent_range', { d1: month, d2: days[n - 1] })
     const [e, a, l, pay, lk, dp] = await Promise.all([
       sb.from('employees').select('*').eq('active', true),
-      sb.from('attendance_days').select('*').gte('work_date', month).lte('work_date', days[n - 1]),
+      all(() => sb.from('attendance_days').select('*').gte('work_date', month).lte('work_date', days[n - 1]).order('work_date').order('employee_id')),
       sb.from('leaves').select('*').eq('status', 'da_duyet').gte('day', month).lte('day', days[n - 1]),
       sb.rpc('luong_thang', { m: month }),
       sb.from('month_locks').select('*').eq('month', month).maybeSingle(),
@@ -58,6 +67,26 @@ export default function BangCong({ me }) {
       ws.addRow([e.code, e.full_name, e.title, data.depts[e.department], KIEU[e.kieu], ...cells, +(mins / 60).toFixed(1), late, Number(p.cong ?? 0), Number(p.chuan ?? 0), Number(p.tong_thu_nhap ?? 0), Number(p.truc_le ?? 0), Number(p.luong ?? 0)])
     }
     ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = i < 5 ? 18 : i < 5 + n ? 5 : 14 })
+
+    // Sheet 2: chi tiết giờ vào, giờ ra từng ngày (để đối chiếu khi có thắc mắc)
+    const pu = await all(() => sb.from('punches').select('employee_id,at,site').gte('at', addDays(month, -2)).lte('at', addDays(days[n - 1], 3)).order('id'))
+    const siteAt = {}; for (const r of pu.data || []) siteAt[r.employee_id + '|' + new Date(r.at).getTime()] = r.site
+    const byId = Object.fromEntries(data.emps.map(e => [e.id, e]))
+    const t = (x) => x ? new Date(x).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) : ''
+    const TT = { cho_duyet: 'Chờ duyệt', da_duyet: 'Đã duyệt', tu_choi: 'Từ chối' }
+    const ws2 = wb.addWorksheet('Chi tiết vào ra')
+    ws2.addRow(['Mã NV', 'Họ tên', 'Bộ phận', 'Ngày', 'Thứ', 'Giờ vào', 'Giờ ra', 'Nơi chấm', 'Giờ làm', 'Phút trễ', 'Phút về sớm', 'Công', 'Vắng', 'Trạng thái', 'Người duyệt', 'Lý do sửa'])
+    const rows = Object.values(data.A).filter(a => byId[a.employee_id])
+      .sort((x, y) => x.work_date.localeCompare(y.work_date) || byId[x.employee_id].full_name.localeCompare(byId[y.employee_id].full_name, 'vi'))
+    for (const a of rows) {
+      const e = byId[a.employee_id]
+      ws2.addRow([e.code, e.full_name, data.depts[e.department], a.work_date.split('-').reverse().join('/'), weekday(a.work_date),
+        t(a.in_at), t(a.out_at), a.in_at ? siteAt[e.id + '|' + new Date(a.in_at).getTime()] || '' : '',
+        +(a.worked_min / 60).toFixed(2), a.late_min, a.early_min, Number(a.cong), a.absent ? 'Vắng' : '',
+        TT[a.status] || a.status, byId[a.approved_by]?.full_name || '', a.edit_reason || ''])
+    }
+    ws2.getRow(1).font = { bold: true }; ws2.columns.forEach((c, i) => { c.width = [8, 24, 16, 11, 6][i] || 11 }); ws2.getColumn(15).width = 22; ws2.getColumn(16).width = 30
+    ws2.views = [{ state: 'frozen', ySplit: 1 }]
     const buf = await wb.xlsx.writeBuffer()
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `bang-cong-${month.slice(0, 7)}.xlsx`; a.click()
   }
