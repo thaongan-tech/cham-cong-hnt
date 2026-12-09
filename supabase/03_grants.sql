@@ -1,4 +1,6 @@
 -- Supabase mới không tự cấp quyền cho bảng tạo bằng SQL. Quyền xem/sửa từng dòng vẫn do RLS quyết định.
+-- Bảng tổng hợp tháng tuân theo RLS của người xem
+alter view v_month set (security_invoker = true);
 grant usage on schema public to authenticated, service_role;
 grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;

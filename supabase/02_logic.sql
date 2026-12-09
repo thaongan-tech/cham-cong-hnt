@@ -166,7 +166,7 @@ begin
 end $$;
 
 -- Bảng công tháng
-create or replace view v_month as
+create or replace view v_month with (security_invoker = true) as
 select e.id as employee_id, e.code, e.full_name, e.department, e.kieu, date_trunc('month', a.work_date)::date as month,
        sum(a.cong) as cong_thuc_te,
        sum(a.worked_min) as phut_lam,
