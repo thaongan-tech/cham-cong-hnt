@@ -39,7 +39,7 @@ export default function Login() {
   return (
     <div className="login-bg">
     <form className="login panel" onSubmit={doi ? doiMatKhau : submit}>
-      <div className="logo"><i>HNT</i></div>
+      <div className="logo"><img src="/logo.png" alt="HNT - We are your trust" /></div>
       <h1>{doi ? 'Đổi mật khẩu' : 'HNT Connect'}</h1>
       <p className="sub">{doi ? 'Đặt mật khẩu của riêng bạn' : 'App nhân sự HNT Logistics · Khải San Food'}</p>
       {ok && <p className="ok-box">{ok}</p>}

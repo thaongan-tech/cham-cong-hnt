@@ -92,7 +92,7 @@ export default function App() {
         <div className="appbar-in">
           <div className="brand">
             <button className="menubtn" aria-label="Mở danh sách mục" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}<span>{menu ? 'Đóng' : 'Menu'}</span></button>
-            <div className="logo"><i>HNT</i><span>HNT Connect</span></div>
+            <div className="logo"><img src="/logo.png" alt="HNT" /><span className="sub2">Connect</span></div>
             <div className="who">
               <span className="nm"><b>{me.full_name}</b><span className="note">{me.title || me.role}</span></span>
               <span className="ava" aria-hidden="true">{tat.toUpperCase()}</span>

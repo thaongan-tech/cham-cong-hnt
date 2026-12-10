@@ -4,7 +4,7 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {} } catch { d = { body: e.data?.text() } }
   e.waitUntil(self.registration.showNotification(d.title || 'HNT Connect', {
-    body: d.body || 'Đến giờ vào ca, nhớ chấm công nhé.', icon: '/icon.svg', badge: '/icon.svg', tag: d.tag || d.title || 'nhac-cham-cong', data: { url: d.url || '/' },
+    body: d.body || 'Đến giờ vào ca, nhớ chấm công nhé.', icon: '/icon-192.png', badge: '/icon-192.png', tag: d.tag || d.title || 'nhac-cham-cong', data: { url: d.url || '/' },
   }))
 })
 self.addEventListener('notificationclick', (e) => {
