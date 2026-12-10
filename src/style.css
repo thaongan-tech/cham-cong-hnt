@@ -270,3 +270,16 @@ ul.hist li.bam:active{background:var(--soft)}
 @media(min-width:601px){.hd-bang td:nth-child(3){width:24%;color:var(--mute)}}
 .hd-wrap>.panel{margin:0!important}
 @media(max-width:600px){.hd-bang td:first-child,.hd-bang td:nth-child(2){width:auto}.hd-bang td:first-child{padding:0 0 6px;font-size:16px;color:var(--teal)}.hd-bang td:first-child::before{content:none}}
+/* Hướng dẫn: chữ Times New Roman cỡ 12 (16px), trình bày như văn bản */
+.hd-wrap,.hd-wrap table,.hd-wrap summary b{font-family:"Times New Roman",Times,"Liberation Serif",serif}
+.hd-wrap{font-size:16px;line-height:1.5}
+.hd-wrap .note{font-size:15px}
+.hd-wrap summary b{font-size:18px!important;letter-spacing:0}
+.hd-wrap table{font-size:16px;border:1px solid var(--line);border-radius:10px;overflow:hidden;border-collapse:separate;border-spacing:0}
+.hd-wrap th{font-family:inherit;font-size:14px;letter-spacing:.04em;background:var(--teal2);color:#fff;padding:10px 12px;border:0}
+.hd-wrap td{padding:10px 12px}
+.hd-wrap tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--soft) 45%,transparent)}
+.hd-wrap tbody tr:last-child td{border-bottom:0}
+.hd-wrap .hd-buoc li{padding:10px 14px;border-left:3px solid var(--claret);background:var(--bg);border-radius:0 10px 10px 0;margin-left:4px}
+.hd-wrap .hd-buoc{padding-left:20px}
+@media(max-width:600px){.hd-wrap table{border:0;border-radius:0}.hd-wrap tbody tr:nth-child(even) td{background:none}.hd-wrap td{padding:5px 0 5px 7.2em}.hd-wrap .stack td::before{font-family:"Be Vietnam Pro",system-ui,sans-serif}}
