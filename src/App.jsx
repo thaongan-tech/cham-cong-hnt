@@ -13,6 +13,7 @@ const NgayLe = lazy(() => import('./pages/NgayLe.jsx'))
 const LichLam = lazy(() => import('./pages/LichLam.jsx'))
 const TienCong = lazy(() => import('./pages/TienCong.jsx'))
 const TongQuan = lazy(() => import('./pages/TongQuan.jsx'))
+const HuongDan = lazy(() => import('./pages/HuongDan.jsx'))
 
 const QL = ['quan_ly_cua_hang', 'quan_ly_chuoi', 'truong_bo_phan', 'ke_toan', 'giam_doc']
 
@@ -29,6 +30,7 @@ const VIEWS = [
   { k: 'xepca', ic: '🧩', n: 'Xếp ca', roles: QL, C: XepCa },
   { k: 'bang', ic: '📑', n: 'Bảng công tháng', roles: ['ke_toan', 'giam_doc'], C: BangCong },
   { k: 'nv', ic: '👥', n: 'Nhân viên', roles: ['ke_toan', 'giam_doc'], C: NhanVien },
+  { k: 'hd', ic: '📖', n: 'Hướng dẫn & Quy ước', roles: null, C: HuongDan },
 ]
 
 export default function App() {
@@ -69,7 +71,7 @@ export default function App() {
   const cur = allowed.find(v => v.k === view) || allowed[0]
   const ten = me.full_name.trim().split(/\s+/)
   const tat = (ten.length > 1 ? ten[ten.length - 2][0] : '') + ten[ten.length - 1][0]
-  const NHOM = [['Của tôi', ['cham', 'toi', 'lich', 'tien', 'vinh', 'le']], ['Quản lý', ['tq', 'don', 'duyet', 'xepca']], ['Văn phòng', ['bang', 'nv']]]
+  const NHOM = [['Của tôi', ['cham', 'toi', 'lich', 'tien', 'vinh', 'le']], ['Quản lý', ['tq', 'don', 'duyet', 'xepca']], ['Văn phòng', ['bang', 'nv']], ['Trợ giúp', ['hd']]]
   const go = (k) => { location.hash = k; setMenu(false); scrollTo(0, 0) }
   const Menu = () => (
     <nav className="side" aria-label="Các mục">
