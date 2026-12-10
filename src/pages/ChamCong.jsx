@@ -89,7 +89,7 @@ export default function ChamCong({ me }) {
 
   return (
     <div className="grid2">
-      <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="panel hero" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <div className="clock">{hhmm(now)}</div>
           <div className="note">{weekday(today)}, {dmy(today)}</div>
@@ -107,10 +107,10 @@ export default function ChamCong({ me }) {
         {preview && <img className="shot" src={preview} alt="Ảnh vừa chấm" />}
         <input ref={cam} type="file" accept="image/*" capture="user" hidden onChange={onPhoto} />
         <button className={'big' + (inShift ? ' out' : '')} disabled={busy} onClick={() => cam.current.click()}>
-          {busy ? 'Đang xử lý…' : inShift ? 'Chụp ảnh và ra ca' : 'Chụp ảnh và vào ca'}
+          <span aria-hidden="true">{busy ? '⏳' : '📷'}</span>{busy ? 'Đang xử lý…' : inShift ? 'Chụp ảnh và ra ca' : 'Chụp ảnh và vào ca'}
         </button>
         {msg && <p className="note" style={{ margin: 0 }}>{msg}</p>}
-        {err && <p className="err" style={{ margin: 0 }}>{err}</p>}
+        {err && <p className="err" style={{ margin: 0, background: '#fff' }}>{err}</p>}
         <p className="note" style={{ margin: 0 }}>Ảnh cần thấy rõ khuôn mặt và nơi làm việc phía sau. Giờ chấm lấy theo máy chủ.</p>
       </div>
       <div className="panel">

@@ -37,8 +37,11 @@ export default function Login() {
 
   const o = { width: '100%', marginBottom: 12 }
   return (
+    <div className="login-bg">
     <form className="login panel" onSubmit={doi ? doiMatKhau : submit}>
-      <h1 style={{ marginBottom: 16 }}>{doi ? 'Đổi mật khẩu' : 'Chấm công HNT'}</h1>
+      <div className="logo"><i>HNT</i></div>
+      <h1>{doi ? 'Đổi mật khẩu' : 'Chấm công HNT'}</h1>
+      <p className="sub">{doi ? 'Đặt mật khẩu của riêng bạn' : 'HNT Logistics · Khải San Food'}</p>
       {ok && <p className="ok-box">{ok}</p>}
       <label htmlFor="phone">Số điện thoại hoặc email</label>
       <input id="phone" type="text" inputMode={phone.includes('@') ? 'email' : 'tel'} autoComplete="username" value={phone} onChange={e => setPhone(e.target.value)} style={o} required />
@@ -57,5 +60,6 @@ export default function Login() {
       </button>
       <p className="note">Quên mật khẩu: báo kế toán đặt lại, rồi vào Đổi mật khẩu để đặt mật khẩu của riêng bạn.</p>
     </form>
+    </div>
   )
 }

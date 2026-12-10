@@ -17,7 +17,7 @@ export default function TienCong({ me }) {
     sb.rpc('the_luong_cua_toi', { m: month }).then(({ data, error }) => { if (error) setErr(error.message); else setT(data?.[0] || data) })
   }, [month])
 
-  const Row = ({ k, v, b }) => <li style={b ? { fontWeight: 700 } : null}><span>{k}</span><span>{v}</span></li>
+  const Row = ({ k, v, b }) => <li style={b ? { fontWeight: 700 } : null}><span>{k}</span><span style={{ whiteSpace: 'nowrap' }}>{v}</span></li>
   const shift = ['ca_7', 'ca_8', 'tai_xe'].includes(me.kieu)
 
   return (

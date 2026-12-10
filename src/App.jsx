@@ -16,17 +16,17 @@ const TongQuan = lazy(() => import('./pages/TongQuan.jsx'))
 const QL = ['quan_ly_cua_hang', 'quan_ly_chuoi', 'truong_bo_phan', 'ke_toan', 'giam_doc']
 
 const VIEWS = [
-  { k: 'cham', n: 'Chấm công', roles: null, C: ChamCong },
-  { k: 'tq', n: 'Tổng quan', roles: QL, C: TongQuan },
-  { k: 'toi', n: 'Công của tôi', roles: null, C: CuaToi },
-  { k: 'lich', n: 'Lịch làm', roles: null, C: LichLam },
-  { k: 'tien', n: 'Tiền công', roles: null, C: TienCong },
-  { k: 'le', n: 'Ngày lễ', roles: null, C: NgayLe },
-  { k: 'don', n: 'Duyệt đơn', roles: QL, C: DuyetDon },
-  { k: 'duyet', n: 'Duyệt công', roles: QL, C: Duyet },
-  { k: 'xepca', n: 'Xếp ca', roles: QL, C: XepCa },
-  { k: 'bang', n: 'Bảng công tháng', roles: ['ke_toan', 'giam_doc'], C: BangCong },
-  { k: 'nv', n: 'Nhân viên', roles: ['ke_toan', 'giam_doc'], C: NhanVien },
+  { k: 'cham', ic: '📸', n: 'Chấm công', roles: null, C: ChamCong },
+  { k: 'tq', ic: '📊', n: 'Tổng quan', roles: QL, C: TongQuan },
+  { k: 'toi', ic: '🗓️', n: 'Công của tôi', roles: null, C: CuaToi },
+  { k: 'lich', ic: '🕒', n: 'Lịch làm', roles: null, C: LichLam },
+  { k: 'tien', ic: '💰', n: 'Tiền công', roles: null, C: TienCong },
+  { k: 'le', ic: '🎉', n: 'Ngày lễ', roles: null, C: NgayLe },
+  { k: 'don', ic: '📝', n: 'Duyệt đơn', roles: QL, C: DuyetDon },
+  { k: 'duyet', ic: '✅', n: 'Duyệt công', roles: QL, C: Duyet },
+  { k: 'xepca', ic: '🧩', n: 'Xếp ca', roles: QL, C: XepCa },
+  { k: 'bang', ic: '📑', n: 'Bảng công tháng', roles: ['ke_toan', 'giam_doc'], C: BangCong },
+  { k: 'nv', ic: '👥', n: 'Nhân viên', roles: ['ke_toan', 'giam_doc'], C: NhanVien },
 ]
 
 export default function App() {
@@ -64,21 +64,31 @@ export default function App() {
 
   const allowed = VIEWS.filter(v => !v.roles || v.roles.includes(me.role))
   const cur = allowed.find(v => v.k === view) || allowed[0]
+  const ten = me.full_name.trim().split(/\s+/)
+  const tat = (ten.length > 1 ? ten[ten.length - 2][0] : '') + ten[ten.length - 1][0]
   return (
-    <div className="wrap">
-      <header className="top">
-        <h1>Chấm công HNT</h1>
-        <div className="row" style={{ margin: 0 }}>
-          <span className="note">{me.full_name} · {me.title || me.role}</span>
-          <button className="btn" onClick={() => sb.auth.signOut()}>Đăng xuất</button>
+    <>
+      <div className="appbar">
+        <div className="appbar-in">
+          <div className="brand">
+            <div className="logo"><i>HNT</i><span>Chấm công</span></div>
+            <div className="who">
+              <span className="nm"><b>{me.full_name}</b><span className="note">{me.title || me.role}</span></span>
+              <span className="ava" aria-hidden="true">{tat.toUpperCase()}</span>
+              <button className="iconbtn" title="Đăng xuất" aria-label="Đăng xuất" onClick={() => sb.auth.signOut()} style={{ width: "auto", padding: "0 10px", fontSize: 13, fontWeight: 600 }}>Đăng xuất</button>
+            </div>
+          </div>
+          {allowed.length > 1 && (
+            <nav className="tabs">
+              {allowed.map(v => <button key={v.k} className={v === cur ? 'on' : ''} aria-current={v === cur ? 'page' : undefined} onClick={() => { location.hash = v.k }} ref={el => { if (el && v === cur) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}><span className="ic" aria-hidden="true">{v.ic}</span>{v.n}</button>)}
+            </nav>
+          )}
         </div>
-      </header>
-      {allowed.length > 1 && (
-        <nav className="tabs">
-          {allowed.map(v => <button key={v.k} className={v === cur ? 'on' : ''} onClick={() => { location.hash = v.k }}>{v.n}</button>)}
-        </nav>
-      )}
-      <Suspense fallback={<p className="note">Đang tải…</p>}><cur.C me={me} /></Suspense>
-    </div>
+      </div>
+      <div className="wrap">
+        <div className="pagehead"><h1>{cur.n}</h1></div>
+        <Suspense fallback={<p className="note">Đang tải…</p>}><cur.C me={me} /></Suspense>
+      </div>
+    </>
   )
 }
