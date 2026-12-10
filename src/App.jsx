@@ -5,6 +5,7 @@ import ChamCong from './pages/ChamCong.jsx'
 const Duyet = lazy(() => import('./pages/Duyet.jsx'))
 const XepCa = lazy(() => import('./pages/XepCa.jsx'))
 const BangCong = lazy(() => import('./pages/BangCong.jsx'))
+const VinhDanh = lazy(() => import('./pages/VinhDanh.jsx'))
 const NhanVien = lazy(() => import('./pages/NhanVien.jsx'))
 const CuaToi = lazy(() => import('./pages/CuaToi.jsx'))
 const DuyetDon = lazy(() => import('./pages/DuyetDon.jsx'))
@@ -21,6 +22,7 @@ const VIEWS = [
   { k: 'toi', ic: '🗓️', n: 'Công của tôi', roles: null, C: CuaToi },
   { k: 'lich', ic: '🕒', n: 'Lịch làm', roles: null, C: LichLam },
   { k: 'tien', ic: '💰', n: 'Tiền công', roles: null, C: TienCong },
+  { k: 'vinh', ic: '🏆', n: 'Vinh danh', roles: null, C: VinhDanh },
   { k: 'le', ic: '🎉', n: 'Ngày lễ', roles: null, C: NgayLe },
   { k: 'don', ic: '📝', n: 'Duyệt đơn', roles: QL, C: DuyetDon },
   { k: 'duyet', ic: '✅', n: 'Duyệt công', roles: QL, C: Duyet },
