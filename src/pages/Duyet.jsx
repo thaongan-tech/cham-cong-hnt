@@ -4,7 +4,7 @@ import { hhmm, todayVN, addDays, dmy, weekday, vnISO } from '../lib/time.js'
 import { GioChon, LY_DO_SUA } from '../lib/ui.jsx'
 
 export default function Duyet({ me }) {
-  const [day, setDay] = useState(addDays(todayVN(), -1))
+  const [day, setDay] = useState(todayVN())
   const [site, setSite] = useState('')
   const [sites, setSites] = useState([])
   const [rows, setRows] = useState([])
@@ -37,10 +37,23 @@ export default function Duyet({ me }) {
   }
   useEffect(() => { load() }, [day, site])
 
+  // Duyệt xuống ca = duyệt cả ngày; duyệt vào ca = chỉ xác nhận lượt vào
   async function approve(ids) {
-    const { error } = await sb.from('attendance_days').update({ status: 'da_duyet', approved_by: me.id, approved_at: new Date().toISOString() })
+    const now = new Date().toISOString()
+    const { error } = await sb.from('attendance_days').update({ status: 'da_duyet', approved_by: me.id, approved_at: now })
+      .eq('work_date', day).in('employee_id', ids)
+    if (error) return setErr(error.message)
+    await sb.from('attendance_days').update({ duyet_vao_by: me.id, duyet_vao_at: now }).eq('work_date', day).in('employee_id', ids).is('duyet_vao_at', null)
+    load()
+  }
+  async function approveIn(ids) {
+    const { error } = await sb.from('attendance_days').update({ duyet_vao_by: me.id, duyet_vao_at: new Date().toISOString() })
       .eq('work_date', day).in('employee_id', ids)
     if (error) setErr(error.message); else load()
+  }
+  async function approveAll() {
+    if (pendingOut.length) await approve(pendingOut)
+    if (pendingIn.length) await approveIn(pendingIn)
   }
   async function saveEdit() {
     const { e, i, o } = edit; const reason = (edit.reason || '').trim()
@@ -48,7 +61,10 @@ export default function Duyet({ me }) {
     const { error } = await sb.rpc('edit_day', { emp: e.id, d: day, i: i ? vnISO(day, i) : null, o: o ? vnISO(o < i ? addDays(day, 1) : day, o) : null, reason })
     if (error) setErr(error.message); else { setEdit(null); load() }
   }
-  const pending = rows.filter(r => r.a && r.a.status === 'cho_duyet' && !r.a.absent).map(r => r.e.id)
+  const cho = rows.filter(r => r.a && r.a.status === 'cho_duyet' && !r.a.absent)
+  const pendingOut = cho.filter(r => r.a.out_at).map(r => r.e.id)
+  const pendingIn = cho.filter(r => !r.a.out_at && !r.a.duyet_vao_at).map(r => r.e.id)
+  const pending = [...pendingOut, ...pendingIn]
 
   return (
     <div>
@@ -56,7 +72,7 @@ export default function Duyet({ me }) {
         <div><label htmlFor="d">Ngày</label><input id="d" type="date" value={day} max={todayVN()} onChange={e => setDay(e.target.value)} /></div>
         <div><label htmlFor="s">Điểm làm việc</label>
           <select id="s" value={site} onChange={e => setSite(e.target.value)}><option value="">Tất cả người tôi duyệt</option>{sites.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></div>
-        <button className="btn pri" disabled={!pending.length} onClick={() => approve(pending)}>Duyệt tất cả ({pending.length})</button>
+        <button className="btn pri" disabled={!pending.length} onClick={approveAll}>Duyệt tất cả ({pending.length})</button>
       </div>
       <p className="note">{weekday(day)} {dmy(day)}. Bấm vào ảnh để xem lớn. Sửa giờ cần ghi lý do; app lưu tên người sửa.</p>
       {err && <p className="err">{err}</p>}
@@ -79,7 +95,7 @@ export default function Duyet({ me }) {
                   <td data-l="Trễ/sớm" className={'n' + (a && e.deduct_late && a.late_min + a.early_min ? ' late' : '')}>{a ? a.late_min + a.early_min + '′' : ''}</td>
                   <td data-l="Cách" className="n">{pin?.distance_m != null ? pin.distance_m + ' m' : '—'}</td>
                   <td data-l="Công" className="n">{a ? Number(a.cong).toFixed(2) : ''}</td>
-                  <td data-l="Trạng thái">{a?.absent ? <span className="chip bad">Vắng</span> : a?.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : <span className="chip wait">Chờ duyệt</span>}</td>
+                  <td data-l="Trạng thái">{a?.absent ? <span className="chip bad">Vắng</span> : a?.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : a?.duyet_vao_at ? <span className="chip ok">Đã duyệt vào ca</span> : <span className="chip wait">Chờ duyệt</span>}</td>
                   <td>
                     {isEd ? <div style={{ display: 'grid', gap: 6 }}>
                       <select aria-label="Lý do sửa" value={LY_DO_SUA.includes(edit.reason) ? edit.reason : (edit.reason ? 'khac' : '')} onChange={x => setEdit({ ...edit, reason: x.target.value === 'khac' ? ' ' : x.target.value })}>
@@ -88,7 +104,8 @@ export default function Duyet({ me }) {
                       {edit.reason && !LY_DO_SUA.includes(edit.reason) && <input placeholder="Ghi lý do" value={edit.reason.trim()} onChange={x => setEdit({ ...edit, reason: x.target.value || ' ' })} />}
                       <div style={{ display: 'flex', gap: 6 }}><button className="btn pri" onClick={saveEdit}>Lưu</button><button className="btn" onClick={() => setEdit(null)}>Huỷ</button></div>
                     </div> : <div style={{ display: 'flex', gap: 6 }}>
-                      {a && !a.absent && a.status !== 'da_duyet' && <button className="btn pri" onClick={() => approve([e.id])}>Duyệt</button>}
+                      {a && !a.absent && a.status !== 'da_duyet' && !a.out_at && !a.duyet_vao_at && <button className="btn pri" onClick={() => approveIn([e.id])}>Duyệt vào ca</button>}
+                      {a && !a.absent && a.status !== 'da_duyet' && a.out_at && <button className="btn pri" onClick={() => approve([e.id])}>Duyệt xuống ca</button>}
                       <button className="btn" onClick={() => setEdit({ e, i: a?.in_at ? hhmm(a.in_at) : '', o: a?.out_at ? hhmm(a.out_at) : '', reason: '' })}>Sửa</button>
                     </div>}
                   </td>

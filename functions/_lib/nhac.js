@@ -36,6 +36,8 @@ async function baoQuanLy(admin, vapid, origin) {
   for (const r of data) {
     const msg = r.loai === 'don'
       ? { title: 'Có đơn mới chờ duyệt', body: `Đơn của ${r.danh_sach}. Mở app, vào mục Duyệt đơn.`, url: '/#don' }
+      : r.loai === 'duyet'
+      ? { title: 'Quá 1 giờ chưa duyệt chấm công', body: `${r.danh_sach}. Mở app, vào mục Duyệt công.`, url: '/#duyet' }
       : { title: 'Nhân viên chưa vào ca', body: `${r.danh_sach} chưa chấm công vào ca.`, url: '/#tq' }
     for (const s of (subs || []).filter(s => s.employee_id === r.ql)) await push(admin, vapid, origin, s, msg)
     const mau = zalo.bat && zalo.mau?.[r.loai]
