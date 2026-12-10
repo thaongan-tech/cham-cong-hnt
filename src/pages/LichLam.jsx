@@ -3,18 +3,23 @@ import { sb } from '../supabase.js'
 import { todayVN, addDays, dmy, weekday, hhmm, mondayOf } from '../lib/time.js'
 
 // Lịch làm của tôi: tuần này và tuần sau (giờ ca, nơi làm, ngày nghỉ, ngày lễ)
-export default function LichLam() {
+const NGHI = { phep_co_luong: 'Nghỉ phép', nua_ngay_co_luong: 'Phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
+
+export default function LichLam({ me }) {
   const today = todayVN()
   const [from, setFrom] = useState(mondayOf(today))
   const [rows, setRows] = useState(null)
   const [sites, setSites] = useState({})
   const [err, setErr] = useState('')
+  const [nghi, setNghi] = useState({})
   const to = addDays(from, 13)
 
   useEffect(() => { sb.from('sites').select('code,name').then(({ data }) => setSites(Object.fromEntries((data || []).map(s => [s.code, s.name])))) }, [])
   useEffect(() => {
     setRows(null); setErr('')
     sb.rpc('lich_cua_toi', { d1: from, d2: to }).then(({ data, error }) => { if (error) setErr(error.message); else setRows(data || []) })
+    sb.from('leaves').select('day,loai,status,buoi').eq('employee_id', me.id).gte('day', from).lte('day', to).neq('status', 'tu_choi')
+      .then(({ data }) => setNghi(Object.fromEntries((data || []).map(l => [l.day, l]))))
   }, [from])
 
   return (
@@ -34,6 +39,8 @@ export default function LichLam() {
           <li key={r.day} style={r.day === today ? { fontWeight: 700 } : null}>
             <span>{weekday(r.day)} {dmy(r.day)}{r.day === today ? ' · hôm nay' : ''}</span>
             <span style={{ textAlign: 'right' }}>
+              {nghi[r.day] && <><span className={nghi[r.day].status === 'da_duyet' ? 'chip ok' : 'chip wait'}>
+                {NGHI[nghi[r.day].loai]}{nghi[r.day].buoi ? (nghi[r.day].buoi === 'sang' ? ' sáng' : ' chiều') : ''} · {nghi[r.day].status === 'da_duyet' ? 'đã duyệt' : 'chờ duyệt'}</span><br /></>}
               {r.off
                 ? <span className={r.le ? 'chip ok' : 'chip wait'}>{r.le ? 'Nghỉ lễ: ' + r.le : 'Nghỉ'}</span>
                 : <>{hhmm(r.s)}–{hhmm(r.e)}<br /><span className="note">{sites[r.site] || r.site}{r.le ? ' · ' + r.le : ''}</span></>}

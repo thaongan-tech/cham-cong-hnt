@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
-import { hhmm, dmy, weekday } from '../lib/time.js'
+import { hhmm, dmy, weekday, todayVN, addDays } from '../lib/time.js'
 import { moFile } from '../lib/ui.jsx'
 
 const LOAI = { phep_co_luong: 'Nghỉ phép cả ngày', nua_ngay_co_luong: 'Nghỉ phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
@@ -11,18 +11,31 @@ export default function DuyetDon({ me }) {
   const [reqs, setReqs] = useState([])
   const [names, setNames] = useState({})
   const [left, setLeft] = useState({})
+  const [daXuLy, setDaXuLy] = useState([])
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
 
   async function load() {
     setErr('')
-    const [l, r, e] = await Promise.all([
+    const tu = addDays(todayVN(), -30)
+    const [l, r, e, dl, dr] = await Promise.all([
       sb.from('leaves').select('*').eq('status', 'cho_duyet').neq('employee_id', me.id).order('day'),
       sb.from('shift_requests').select('*').eq('status', 'cho_duyet').neq('employee_id', me.id).order('work_date'),
       sb.from('employees').select('id,full_name,main_site'),
+      sb.from('leaves').select('*').neq('status', 'cho_duyet').gte('day', tu).order('day', { ascending: false }).limit(300),
+      sb.from('shift_requests').select('*').neq('status', 'cho_duyet').gte('work_date', tu).order('work_date', { ascending: false }).limit(100),
     ])
     if (l.error) return setErr(l.error.message)
     setLeaves(l.data || []); setReqs(r.data || [])
     setNames(Object.fromEntries((e.data || []).map(x => [x.id, x])))
+    // Đơn đã xử lý: gom ngày nghỉ liền nhau của cùng người, cùng loại, cùng trạng thái
+    const gs = []
+    for (const x of [...(dl.data || [])].sort((a, b) => a.employee_id.localeCompare(b.employee_id) || a.day.localeCompare(b.day))) {
+      const g = gs[gs.length - 1]
+      if (g && g.t === 'l' && g.emp === x.employee_id && g.loai === x.loai && g.status === x.status && new Date(x.day) - new Date(g.to) === 864e5) { g.to = x.day; g.n++ }
+      else gs.push({ t: 'l', id: 'l' + x.id, emp: x.employee_id, loai: x.loai, status: x.status, from: x.day, to: x.day, n: 1, buoi: x.buoi, note: x.note, file: x.dinh_kem })
+    }
+    for (const x of dr.data || []) gs.push({ t: 'r', id: 'r' + x.id, emp: x.employee_id, kind: x.kind, status: x.status, from: x.work_date, s: x.start_at, e: x.end_at, note: x.reason, file: x.dinh_kem })
+    setDaXuLy(gs.sort((a, b) => b.from.localeCompare(a.from)))
     const ids = [...new Set((l.data || []).map(x => x.employee_id))]
     const y = new Date().getFullYear()
     const res = await Promise.all(ids.map(id => sb.rpc('phep_nam', { emp: id, y })))
@@ -88,6 +101,23 @@ export default function DuyetDon({ me }) {
           ))}
         </ul>
         <p className="note">Duyệt xong, lịch ca ngày đó đổi theo giờ xin và công được tính lại.</p>
+      </div>
+      <div className="panel">
+        <h2>Đơn đã duyệt, từ chối (30 ngày gần đây và sắp tới)</h2>
+        {daXuLy.length === 0 && <p className="note">Chưa có đơn nào.</p>}
+        <ul className="hist">
+          {daXuLy.map(g => (
+            <li key={g.id} style={{ flexWrap: 'wrap' }}>
+              <span><b>{nm(g.emp)}</b><br />
+                {g.t === 'l'
+                  ? <>{LOAI[g.loai]}{g.buoi ? (g.buoi === 'sang' ? ' (sáng)' : ' (chiều)') : ''}: {weekday(g.from)} {dmy(g.from)}{g.to !== g.from && <> đến {weekday(g.to)} {dmy(g.to)} ({g.n} ngày)</>}</>
+                  : <>{g.kind === 'tang_ca' ? 'Tăng ca' : 'Đổi ca'} {weekday(g.from)} {dmy(g.from)}: {hhmm(g.s)}–{hhmm(g.e)}</>}
+                {g.note && <><br /><span className="note">Lý do: {g.note}</span></>}
+                {g.file && <> <button className="btn" onClick={() => moFile(g.file)}>📎 File</button></>}</span>
+              <span className={'chip ' + (g.status === 'da_duyet' ? 'ok' : 'bad')}>{g.status === 'da_duyet' ? 'Đã duyệt' : 'Từ chối'}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   )
