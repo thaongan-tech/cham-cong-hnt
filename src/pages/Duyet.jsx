@@ -95,7 +95,7 @@ export default function Duyet({ me }) {
                   <td data-l="Trễ/sớm" className={'n' + (a && e.deduct_late && a.late_min + a.early_min ? ' late' : '')}>{a ? a.late_min + a.early_min + '′' : ''}</td>
                   <td data-l="Cách" className="n">{pin?.distance_m != null ? pin.distance_m + ' m' : '—'}</td>
                   <td data-l="Công" className="n">{a ? Number(a.cong).toFixed(2) : ''}</td>
-                  <td data-l="Trạng thái">{a?.absent ? <span className="chip bad">Vắng</span> : a?.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : a?.duyet_vao_at ? <span className="chip ok">Đã duyệt vào ca</span> : <span className="chip wait">Chờ duyệt</span>}</td>
+                  <td data-l="Trạng thái">{a?.absent ? <span className="chip bad">Vắng</span> : a?.status === 'da_duyet' ? <span className="chip ok">{a.tu_duyet && !a.approved_by ? 'App tự duyệt' : 'Đã duyệt'}</span> : a?.duyet_vao_at ? <span className="chip ok">{a.tu_duyet ? 'App tự duyệt vào ca' : 'Đã duyệt vào ca'}</span> : <span className="chip wait">Chờ duyệt</span>}</td>
                   <td>
                     {isEd ? <div style={{ display: 'grid', gap: 6 }}>
                       <select aria-label="Lý do sửa" value={LY_DO_SUA.includes(edit.reason) ? edit.reason : (edit.reason ? 'khac' : '')} onChange={x => setEdit({ ...edit, reason: x.target.value === 'khac' ? ' ' : x.target.value })}>

@@ -6,6 +6,8 @@ alter table attendance_days add column if not exists nhac_ra_luc timestamptz;
 -- Không nhắc lại những lượt cũ trước khi có tính năng này
 update attendance_days set nhac_vao_luc = now(), nhac_ra_luc = now() where nhac_vao_luc is null and work_date < vn(now())::date;
 
+alter table attendance_days add column if not exists tu_duyet boolean not null default false;
+
 -- Báo quản lý: thêm loại 'duyet' (quá 1 giờ chưa duyệt vào ca / xuống ca)
 drop function if exists can_bao_quan_ly();
 create or replace function can_bao_quan_ly() returns table(ql uuid, phone text, loai text, danh_sach text)
@@ -35,7 +37,14 @@ begin
     insert into bao_ql_log values (em.id, d) on conflict do nothing;
     insert into _bao select nd, 'tre', em.full_name || ' (ca ' || to_char(vn(sh.s), 'HH24:MI') || ')' from nguoi_duyet(em.id) nd;
   end loop;
-  -- Lượt vào ca / xuống ca đã quá 1 giờ mà quản lý chưa duyệt (mỗi lượt nhắc một lần)
+  -- Quá 1 giờ quản lý chưa duyệt: lượt đủ thông số (ảnh + vị trí hợp lệ, đúng giờ, không sửa tay) thì app tự duyệt
+  update attendance_days a set duyet_vao_at = now(), tu_duyet = true
+    where a.work_date >= d - 1 and not a.absent and a.status = 'cho_duyet' and a.in_at < now() - interval '1 hour'
+      and a.duyet_vao_at is null and a.late_min = 0 and a.edited_by is null;
+  update attendance_days a set status = 'da_duyet', approved_at = now(), tu_duyet = true
+    where a.work_date >= d - 2 and not a.absent and a.status = 'cho_duyet' and a.out_at < now() - interval '1 hour'
+      and a.late_min = 0 and a.early_min = 0 and a.edited_by is null;
+  -- Còn lại (đi trễ, về sớm...) thì nhắc quản lý tự xem, mỗi lượt nhắc một lần
   insert into _bao select nd, 'duyet', e.full_name || ' (vào ca ' || to_char(vn(a.in_at), 'HH24:MI') || ')'
     from attendance_days a join employees e on e.id = a.employee_id, lateral nguoi_duyet(a.employee_id) nd
     where a.work_date >= d - 1 and not a.absent and a.status = 'cho_duyet' and a.in_at < now() - interval '1 hour'
