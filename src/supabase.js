@@ -16,3 +16,5 @@ export const configured = Boolean(url && key)
 export const sb = configured ? createClient(url, key) : null
 // Đăng nhập bằng số điện thoại: mỗi số điện thoại ứng với một email nội bộ
 export const phoneEmail = (phone) => phone.replace(/\D/g, '') + '@hnt.local'
+// Client tạm không lưu phiên: dùng để đổi mật khẩu ở màn hình đăng nhập mà không đăng nhập luôn
+export const tamClient = () => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'cc_tam' } })
