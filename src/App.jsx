@@ -35,6 +35,7 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [me, setMe] = useState(null)
   const [err, setErr] = useState('')
+  const [menu, setMenu] = useState(false)
   const [view, setView] = useState(() => location.hash.slice(1) || 'cham')
 
   useEffect(() => {
@@ -68,28 +69,44 @@ export default function App() {
   const cur = allowed.find(v => v.k === view) || allowed[0]
   const ten = me.full_name.trim().split(/\s+/)
   const tat = (ten.length > 1 ? ten[ten.length - 2][0] : '') + ten[ten.length - 1][0]
+  const NHOM = [['Của tôi', ['cham', 'toi', 'lich', 'tien', 'vinh', 'le']], ['Quản lý', ['tq', 'don', 'duyet', 'xepca']], ['Văn phòng', ['bang', 'nv']]]
+  const go = (k) => { location.hash = k; setMenu(false); scrollTo(0, 0) }
+  const Menu = () => (
+    <nav className="side" aria-label="Các mục">
+      {NHOM.map(([ten, ks]) => {
+        const ds = allowed.filter(v => ks.includes(v.k))
+        if (!ds.length) return null
+        return (
+          <div key={ten} className="side-g">
+            {allowed.length > 6 && <div className="side-t">{ten}</div>}
+            {ds.map(v => <button key={v.k} className={v === cur ? 'on' : ''} aria-current={v === cur ? 'page' : undefined} onClick={() => go(v.k)}><span className="ic" aria-hidden="true">{v.ic}</span>{v.n}</button>)}
+          </div>
+        )
+      })}
+      <button className="side-out" onClick={() => sb.auth.signOut()}><span className="ic" aria-hidden="true">🚪</span>Đăng xuất</button>
+    </nav>
+  )
   return (
     <>
       <div className="appbar">
         <div className="appbar-in">
           <div className="brand">
+            <button className="menubtn" aria-label="Mở danh sách mục" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}<span>{menu ? 'Đóng' : 'Menu'}</span></button>
             <div className="logo"><i>HNT</i><span>HNT Connect</span></div>
             <div className="who">
               <span className="nm"><b>{me.full_name}</b><span className="note">{me.title || me.role}</span></span>
               <span className="ava" aria-hidden="true">{tat.toUpperCase()}</span>
-              <button className="iconbtn" title="Đăng xuất" aria-label="Đăng xuất" onClick={() => sb.auth.signOut()} style={{ width: "auto", padding: "0 10px", fontSize: 13, fontWeight: 600 }}>Đăng xuất</button>
             </div>
           </div>
-          {allowed.length > 1 && (
-            <nav className="tabs">
-              {allowed.map(v => <button key={v.k} className={v === cur ? 'on' : ''} aria-current={v === cur ? 'page' : undefined} onClick={() => { location.hash = v.k }} ref={el => { if (el && v === cur) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}><span className="ic" aria-hidden="true">{v.ic}</span>{v.n}</button>)}
-            </nav>
-          )}
         </div>
       </div>
-      <div className="wrap">
-        <div className="pagehead"><h1>{cur.n}</h1></div>
-        <Suspense fallback={<p className="note">Đang tải…</p>}><cur.C me={me} /></Suspense>
+      {menu && <div className="drawer" onClick={e => { if (e.target === e.currentTarget) setMenu(false) }}><Menu /></div>}
+      <div className="shell">
+        <aside className="sidebar"><Menu /></aside>
+        <main className="wrap">
+          <div className="pagehead"><span className="ic" aria-hidden="true">{cur.ic}</span><h1>{cur.n}</h1></div>
+          <Suspense fallback={<p className="note">Đang tải…</p>}><cur.C me={me} /></Suspense>
+        </main>
       </div>
     </>
   )
