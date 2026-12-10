@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { hhmm, todayVN, addDays, dmy, weekday } from '../lib/time.js'
+import { NgayTag } from '../lib/ui.jsx'
 
 // Thu nhỏ ảnh trước khi tải lên (cạnh dài 800 px, JPEG)
 async function shrink(file) {
@@ -119,11 +120,12 @@ export default function ChamCong({ me }) {
           {days.length === 0 && <li className="note">Chưa có dữ liệu</li>}
           {days.map(d => (
             <li key={d.work_date}>
-              <span>{weekday(d.work_date)} {dmy(d.work_date)}</span>
-              <span className="t">
+              <NgayTag day={d.work_date} today={today} />
+              <span className="t" style={{ flex: 1 }}>
                 {d.absent ? <span className="late">Vắng</span> : <>{hhmm(d.in_at)}–{d.out_at ? hhmm(d.out_at) : '…'}</>}
                 {(d.late_min + d.early_min) > 0 && <span className={me.deduct_late ? 'late' : ''}> · {d.late_min + d.early_min}′</span>}
-                {' '}{d.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : d.duyet_vao_at ? <span className="chip ok">Đã duyệt vào ca</span> : <span className="chip wait">Chờ duyệt</span>}
+              </span>
+              <span>{d.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : d.duyet_vao_at ? <span className="chip ok">Đã duyệt vào ca</span> : <span className="chip wait">Chờ duyệt</span>}
               </span>
             </li>
           ))}

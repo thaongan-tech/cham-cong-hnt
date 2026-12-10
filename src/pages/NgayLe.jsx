@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { todayVN, dmy, weekday } from '../lib/time.js'
 import { parseLe } from '../lib/parseLe.js'
+import { NgayTag } from '../lib/ui.jsx'
 import { GuiDeNghi, DeNghiChoGD, ChiTienLe, TT_TRUC } from '../TrucLe.jsx'
 
 // Excel: dòng có ô ngày + ô chữ thì lấy thẳng; còn lại ghép chữ để tìm ngày
@@ -185,22 +186,22 @@ export default function NgayLe({ me }) {
         {hol.length === 0 && <p className="note">Chưa có ngày lễ nào.{office ? ' Tải file thông báo hoặc thêm từng ngày bên dưới.' : ''}</p>}
         <ul className="hist">
           {hol.map(h => (
-            <li key={h.day}>
-              <span>{weekday(h.day)} {dmy(h.day)}/{h.day.slice(0, 4)} · {h.name}{manager && dutyCount(h.day) > 0 && <span className="note"> · {dutyCount(h.day)} người trực</span>}</span>
-              <span className="row" style={{ margin: 0 }}>
+            <li key={h.day} className="le-row">
+              <NgayTag day={h.day} /><span style={{ flex: 1 }}><b>{h.name}</b>{manager && dutyCount(h.day) > 0 && <span className="note"> · {dutyCount(h.day)} người trực</span>}</span>
+              <span className="acts">
                 {manager
-                  ? <button className="btn" onClick={() => setPick(pick === h.day ? '' : h.day)}>{pick === h.day ? 'Đóng' : 'Đăng ký trực'}</button>
+                  ? <button className="btn sm" onClick={() => setPick(pick === h.day ? '' : h.day)}>{pick === h.day ? 'Đóng' : 'Đăng ký trực'}</button>
                   : duty.some(d => d.day === h.day && d.employee_id === me.id && d.trang_thai === 'da_duyet') ? <span className="chip ok">Bạn trực ngày này</span>
                   : duty.some(d => d.day === h.day && d.employee_id === me.id) && <span className="chip wait">Dự kiến trực, chờ duyệt</span>}
-                {office && <button className="btn" onClick={() => del(h.day)}>Xoá</button>}
+                {office && <button className="btn sm ghost" onClick={() => del(h.day)} aria-label="Xoá ngày lễ">Xoá</button>}
               </span>
             </li>
           ))}
         </ul>
         {office && (
-          <div className="row" style={{ marginTop: 14, marginBottom: 0 }}>
+          <div className="row addbox">
             <div><label htmlFor="ad">Thêm ngày</label><input id="ad" type="date" value={add.day} onChange={e => setAdd({ ...add, day: e.target.value })} /></div>
-            <div style={{ flex: 1 }}><label htmlFor="an">Tên ngày lễ</label><input id="an" style={{ width: '100%' }} value={add.name} onChange={e => setAdd({ ...add, name: e.target.value })} /></div>
+            <div style={{ flex: '1 1 12em' }}><label htmlFor="an">Tên ngày lễ</label><input id="an" style={{ width: '100%' }} value={add.name} onChange={e => setAdd({ ...add, name: e.target.value })} /></div>
             <button className="btn pri" onClick={addOne}>Thêm</button>
           </div>
         )}

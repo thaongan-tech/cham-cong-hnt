@@ -199,8 +199,8 @@ export default function XepCa({ me }) {
       <div className="mob"><div style={{ display: 'grid', gap: 12 }}>
         {emps.map(e => (
           <details key={e.id} className="panel">
-            <summary><b>{e.full_name}</b> <span className="note">{e.main_site} · {gioTuan(e).toFixed(1)} giờ</span><br />
-              <span className="note">{days.map(d => `${weekday(d)} ${ten(grid[e.id + '|' + d]) || '·'}`).join('  ')}</span></summary>
+            <summary><b>{e.full_name}</b> <span className="note">{e.main_site} · {gioTuan(e).toFixed(1)} giờ</span>
+              <span className="wk">{days.map(d => { const v = grid[e.id + '|' + d]; return <i key={d} className={v === 'OFF' ? 'off' : v ? 'co' : ''}>{weekday(d)}<b>{v === 'OFF' ? 'OFF' : v ? ten(v).split('–')[0] : '—'}</b></i> })}</span></summary>
             <select aria-label={`Cả tuần ${e.full_name}`} value="" onChange={x => caTuan(e, x.target.value)} style={{ margin: '8px 0' }}>
               <option value="">Xếp cả tuần (T2–T7) một ca…</option>
               {caCua(e).map(t => <option key={t.code} value={t.code}>{t.name} {t.start_time.slice(0, 5)}–{t.end_time.slice(0, 5)}</option>)}

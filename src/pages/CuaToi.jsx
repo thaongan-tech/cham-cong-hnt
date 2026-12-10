@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { hhmm, todayVN, addDays, dmy, weekday, monthStart, daysInMonth, vnISO } from '../lib/time.js'
 import NhacChamCong from '../NhacChamCong.jsx'
-import { GioChon, NutChon, ChonFile, taiFile, moFile, LY_DO_NGHI, LY_DO_CA } from '../lib/ui.jsx'
+import { GioChon, NutChon, ChonFile, taiFile, moFile, LY_DO_NGHI, LY_DO_CA, NgayTag } from '../lib/ui.jsx'
 
 const LOAI = { phep_co_luong: 'Nghỉ phép cả ngày', nua_ngay_co_luong: 'Nghỉ phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
 const TT = { cho_duyet: ['Chờ duyệt', 'wait'], da_duyet: ['Đã duyệt', 'ok'], tu_choi: ['Từ chối', 'bad'] }
@@ -156,12 +156,12 @@ export default function CuaToi({ me }) {
           <h2>Đơn của tôi</h2>
           <ul className="hist">
             {leaves.slice(0, 20).map(l => (
-              <li key={'l' + l.id}><span>{weekday(l.day)} {dmy(l.day)} · {LOAI[l.loai]}{l.buoi ? (l.buoi === 'sang' ? ' (sáng)' : ' (chiều)') : ''}{l.dinh_kem && <> · <a href="#" onClick={ev => { ev.preventDefault(); moFile(l.dinh_kem) }}>file</a></>}</span>
-                <span><Chip s={l.status} />{l.status === 'cho_duyet' && <> <button className="btn" onClick={() => cancel('leaves', l.id)}>Huỷ</button></>}</span></li>
+              <li key={'l' + l.id}><NgayTag day={l.day} /><span>{LOAI[l.loai]}{l.buoi ? (l.buoi === 'sang' ? ' (sáng)' : ' (chiều)') : ''}{l.dinh_kem && <> · <a href="#" onClick={ev => { ev.preventDefault(); moFile(l.dinh_kem) }}>file</a></>}</span>
+                <span className="acts"><Chip s={l.status} />{l.status === 'cho_duyet' && <button className="btn sm" onClick={() => cancel('leaves', l.id)}>Huỷ</button>}</span></li>
             ))}
             {reqs.map(r => (
-              <li key={'r' + r.id}><span>{weekday(r.work_date)} {dmy(r.work_date)} · {r.kind === 'tang_ca' ? 'Tăng ca' : 'Đổi ca'} {hhmm(r.start_at)}–{hhmm(r.end_at)}</span>
-                <span><Chip s={r.status} />{r.status === 'cho_duyet' && <> <button className="btn" onClick={() => cancel('shift_requests', r.id)}>Huỷ</button></>}</span></li>
+              <li key={'r' + r.id}><NgayTag day={r.work_date} /><span>{r.kind === 'tang_ca' ? 'Tăng ca' : 'Đổi ca'} {hhmm(r.start_at)}–{hhmm(r.end_at)}</span>
+                <span className="acts"><Chip s={r.status} />{r.status === 'cho_duyet' && <button className="btn sm" onClick={() => cancel('shift_requests', r.id)}>Huỷ</button>}</span></li>
             ))}
           </ul>
         </div>
@@ -176,12 +176,12 @@ export default function CuaToi({ me }) {
           {days.length === 0 && <li className="note">Chưa có dữ liệu tháng này</li>}
           {days.map(d => (
             <li key={d.work_date}>
-              <span>{weekday(d.work_date)} {dmy(d.work_date)}</span>
-              <span className="t">
+              <NgayTag day={d.work_date} today={today} />
+              <span className="t" style={{ flex: 1 }}>
                 {d.absent ? <span className="late">Vắng</span> : <>{hhmm(d.in_at)}–{d.out_at ? hhmm(d.out_at) : '…'} · {Number(d.cong)} công</>}
                 {(d.late_min + d.early_min) > 0 && <span className={me.deduct_late ? 'late' : ''}> · {d.late_min + d.early_min}′</span>}
-                {' '}<Chip s={d.status} />
-              </span>
+                </span>
+              <Chip s={d.status} />
             </li>
           ))}
         </ul>

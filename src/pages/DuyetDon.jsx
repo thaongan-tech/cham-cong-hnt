@@ -71,12 +71,12 @@ export default function DuyetDon({ me }) {
         {groups.length === 0 && <p className="note">Không có đơn nào.</p>}
         <ul className="hist">
           {groups.map(g => (
-            <li key={g.ids[0]} style={{ flexWrap: 'wrap' }}>
+            <li key={g.ids[0]} className="req">
               <span><b>{nm(g.emp)}</b><br />{LOAI[g.loai]}{g.buoi ? (g.buoi === 'sang' ? ' (buổi sáng)' : ' (buổi chiều)') : ''}: {weekday(g.from)} {dmy(g.from)}{g.to !== g.from && <> đến {weekday(g.to)} {dmy(g.to)} ({g.ids.length} ngày)</>}
                 {g.note && <><br /><span className="note">Lý do: {g.note}</span></>}
-                {g.file && <><br /><button className="btn" onClick={() => moFile(g.file)}>📎 Xem file đính kèm</button></>}
+                {g.file && <><br /><button className="btn sm" onClick={() => moFile(g.file)}>📎 Xem file đính kèm</button></>}
                 {left[g.emp] != null && <><br /><span className={Number(left[g.emp]) < g.ids.length && g.loai.includes('co_luong') ? 'late' : 'note'}>Phép năm còn {Number(left[g.emp])} ngày</span></>}</span>
-              <span className="row" style={{ margin: 0 }}>
+              <span className="acts">
                 <button className="btn pri" disabled={busy} onClick={() => leave(g.ids, true)}>Duyệt</button>
                 <button className="btn" disabled={busy} onClick={() => leave(g.ids, false)}>Từ chối</button>
               </span>
@@ -89,11 +89,11 @@ export default function DuyetDon({ me }) {
         {reqs.length === 0 && <p className="note">Không có yêu cầu nào.</p>}
         <ul className="hist">
           {reqs.map(r => (
-            <li key={r.id} style={{ flexWrap: 'wrap' }}>
+            <li key={r.id} className="req">
               <span><b>{nm(r.employee_id)}</b><br />{r.kind === 'tang_ca' ? 'Tăng ca' : 'Đổi ca'} {weekday(r.work_date)} {dmy(r.work_date)}: <b className="t">{hhmm(r.start_at)}–{hhmm(r.end_at)}</b>
                 {r.reason && <><br /><span className="note">Lý do: {r.reason}</span></>}
-                {r.dinh_kem && <><br /><button className="btn" onClick={() => moFile(r.dinh_kem)}>📎 Xem file đính kèm</button></>}</span>
-              <span className="row" style={{ margin: 0 }}>
+                {r.dinh_kem && <><br /><button className="btn sm" onClick={() => moFile(r.dinh_kem)}>📎 Xem file đính kèm</button></>}</span>
+              <span className="acts">
                 <button className="btn pri" disabled={busy} onClick={() => shift(r.id, true)}>Duyệt</button>
                 <button className="btn" disabled={busy} onClick={() => shift(r.id, false)}>Từ chối</button>
               </span>

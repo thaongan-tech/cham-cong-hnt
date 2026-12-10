@@ -258,9 +258,9 @@ export default function BangCong({ me }) {
           {data.emps.map(e => {
             const p = data.P[e.id] || {}
             const v = days.filter(d => data.A[e.id + '|' + d]?.absent).length
-            const g = e.department !== lastMob ? (lastMob = e.department, <li key={'g' + e.department} className="note" style={{ fontWeight: 800, paddingTop: 14 }}>{data.depts[e.department] || 'Chưa xếp bộ phận'}</li>) : null
+            const g = e.department !== lastMob ? (lastMob = e.department, <li key={'g' + e.department} className="grp-li">{data.depts[e.department] || 'Chưa xếp bộ phận'}</li>) : null
             return [g, (
-              <li key={e.id} style={{ flexWrap: 'wrap' }}>
+              <li key={e.id}>
                 <span><b>{e.full_name}</b><br /><span className="note">{KIEU[e.kieu]}{v > 0 && <span className="late"> · vắng {v}</span>}</span></span>
                 <span style={{ textAlign: 'right' }}><b>{Number(p.cong ?? 0).toLocaleString('vi-VN')}</b>/{Number(p.chuan ?? 0)} công<br /><span className="note">{p.luong != null ? vnd(p.luong) : 'chưa có mức lương'}{Number(p.gio_lt) ? ` · làm thêm ${Number(p.gio_lt)}h` : ''}{p.phep_con != null ? ` · phép còn ${Number(p.phep_con)}` : ''}</span></span>
               </li>)]

@@ -61,3 +61,10 @@ export async function moFile(path) {
 export const LY_DO_NGHI = ['Ốm, khám bệnh', 'Việc gia đình', 'Cưới, tang', 'Con ốm', 'Việc riêng', 'Khác']
 export const LY_DO_CA = ['Bận việc riêng', 'Đổi ca với đồng nghiệp', 'Cửa hàng đông khách', 'Quản lý yêu cầu', 'Khác']
 export const LY_DO_SUA = ['Quên chấm công', 'Điện thoại hỏng, hết pin', 'Đi công tác, làm bên ngoài', 'Lỗi định vị, lỗi app', 'Quản lý cho về sớm']
+
+// Ô ngày nhỏ: thứ ở trên, ngày/tháng ở dưới (dùng trong các danh sách theo ngày)
+export function NgayTag({ day, today }) {
+  const d = new Date(day + 'T12:00:00+07:00')
+  const wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getUTCDay()]
+  return <span className={'ngay' + (day === today ? ' hn' : '') + (wd === 'CN' ? ' cn' : '')}><small>{day === today ? 'Hôm nay' : wd}</small><b>{day.slice(8, 10)}/{day.slice(5, 7)}</b></span>
+}

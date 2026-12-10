@@ -46,9 +46,9 @@ export default function NhanVien({ me }) {
           <tbody>
             {list.map(e => (
               <tr key={e.id}>
-                <td data-l="Mã">{e.code}</td>
-                <td data-l="Họ tên"><b>{e.full_name}</b><br /><span className="note">{e.title}</span>
-                  <input aria-label="Tên trong file lương" title="Tên trong file lương Excel cũ" placeholder="Tên trong file lương" defaultValue={e.ten_excel || ''} style={{ display: 'block', marginTop: 4, minHeight: 32, fontSize: 13, width: '100%' }} onBlur={x => (x.target.value.trim() || null) !== (e.ten_excel || null) && patch(e, { ten_excel: x.target.value.trim() || null })} /></td>
+                <td data-l="Mã" className="td-ma"><span className="chip ok">{e.code}</span></td>
+                <td data-l="Họ tên" className="td-ten"><b>{e.full_name}</b><br /><span className="note">{e.title}</span>
+                  <input aria-label="Tên trong file lương" title="Tên trong file lương Excel cũ" placeholder="Tên trong file lương" defaultValue={e.ten_excel || ''} className="ten-excel" onBlur={x => (x.target.value.trim() || null) !== (e.ten_excel || null) && patch(e, { ten_excel: x.target.value.trim() || null })} /></td>
                 <td data-l="Điện thoại" className="t">{e.phone}</td>
                 <td data-l="Vai trò"><select value={e.role} onChange={x => patch(e, { role: x.target.value })}>{ROLE.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></td>
                 <td data-l="Điểm chính"><select value={e.main_site || ''} onChange={x => patch(e, { main_site: x.target.value })}>{sites.map(s => <option key={s.code} value={s.code}>{s.code}</option>)}</select></td>

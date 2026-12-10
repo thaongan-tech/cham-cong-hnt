@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { todayVN, addDays, dmy, weekday, hhmm, mondayOf } from '../lib/time.js'
+import { NgayTag } from '../lib/ui.jsx'
 
 // Lịch làm của tôi: tuần này và tuần sau (giờ ca, nơi làm, ngày nghỉ, ngày lễ)
 const NGHI = { phep_co_luong: 'Nghỉ phép', nua_ngay_co_luong: 'Phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
@@ -36,9 +37,9 @@ export default function LichLam({ me }) {
       {!rows && !err && <p className="note">Đang tải…</p>}
       <ul className="hist">
         {(rows || []).map(r => (
-          <li key={r.day} style={r.day === today ? { fontWeight: 700 } : null}>
-            <span>{weekday(r.day)} {dmy(r.day)}{r.day === today ? ' · hôm nay' : ''}</span>
-            <span style={{ textAlign: 'right' }}>
+          <li key={r.day} className={r.day === today ? 'hn-row' : ''}>
+            <NgayTag day={r.day} today={today} />
+            <span style={{ textAlign: 'right', flex: 1 }}>
               {nghi[r.day] && <><span className={nghi[r.day].status === 'da_duyet' ? 'chip ok' : 'chip wait'}>
                 {NGHI[nghi[r.day].loai]}{nghi[r.day].buoi ? (nghi[r.day].buoi === 'sang' ? ' sáng' : ' chiều') : ''} · {nghi[r.day].status === 'da_duyet' ? 'đã duyệt' : 'chờ duyệt'}</span><br /></>}
               {r.off
