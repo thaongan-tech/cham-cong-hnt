@@ -68,3 +68,19 @@ export function NgayTag({ day, today }) {
   const wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getUTCDay()]
   return <span className={'ngay' + (day === today ? ' hn' : '') + (wd === 'CN' ? ' cn' : '')}><small>{day === today ? 'Hôm nay' : wd}</small><b>{day.slice(8, 10)}/{day.slice(5, 7)}</b></span>
 }
+
+// Lưu file Excel: trên điện thoại mở bảng chia sẻ (mở bằng Excel, Zalo, lưu vào Tệp); trên máy tính tải về
+export async function luuFile(buf, name) {
+  const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  const blob = new Blob([buf], { type })
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))
+  if (mobile && navigator.canShare) {
+    const f = new File([blob], name, { type })
+    if (navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: name }); return } catch (e) { if (e.name === 'AbortError') return }
+    }
+  }
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}

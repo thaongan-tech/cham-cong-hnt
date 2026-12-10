@@ -246,3 +246,19 @@ ul.hist li.grp-li{font-weight:800;font-size:13px;text-transform:uppercase;letter
   .nv-tt{grid-column:2/-1;grid-row:2}
   .nv-sua{padding-left:0;grid-template-columns:1fr}
 }
+/* ===== Xem phiếu lương / công từng ngày ngay trên màn hình ===== */
+ul.hist li.bam{cursor:pointer}
+ul.hist li.bam:active{background:var(--soft)}
+.mui{flex:none!important;color:var(--mute);font-size:22px;line-height:1}
+.lnk{border:0;background:none;padding:0;color:var(--teal);cursor:pointer;font:inherit;text-align:left}
+.lnk:hover{text-decoration:underline}
+.sheet-bg{position:fixed;inset:0;z-index:50;background:rgb(10 12 30/.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:min(560px,100%);max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:16px 18px 28px;box-shadow:0 -8px 30px rgb(0 0 0/.2)}
+@media(min-width:700px){.sheet-bg{align-items:center}.sheet{border-radius:20px;max-height:86vh}}
+.sheet-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;font-size:17px}
+.phieu{border:1px solid var(--line);border-radius:14px;padding:4px 14px 10px}
+.ph-h{font-size:12.5px;font-weight:800;letter-spacing:.04em;color:var(--teal);padding:14px 0 6px;border-bottom:2px solid var(--soft)}
+.ph-r{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.ph-r span:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ph-r.dam{font-weight:700}
+.ph-r.tong{border:0;margin-top:10px;padding:12px;border-radius:12px;background:linear-gradient(135deg,var(--teal),var(--teal2));color:#fff;font-weight:800;font-size:16px}

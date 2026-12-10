@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
-import { todayVN, monthStart, daysInMonth, weekday, vnd, addDays } from '../lib/time.js'
+import { todayVN, monthStart, daysInMonth, weekday, vnd, addDays, hhmm } from '../lib/time.js'
+import { luuFile, NgayTag } from '../lib/ui.jsx'
 
 const KIEU = { hanh_chinh: 'Hành chính', ca_7: 'Ca 7 giờ', ca_8: 'Ca 8 giờ', tai_xe: 'Tài xế 7,5 giờ', truc_24_48: 'Trực 24/48', truc_48_48: 'Trực 48/48', co_dinh: 'Lương cố định' }
 // Supabase trả tối đa 1000 dòng mỗi lần: lấy từng trang cho đủ cả tháng
@@ -23,11 +24,42 @@ function sym(e, a, leave) {
   return Number(a.cong) === 0.5 ? '−' : Number(a.cong) >= 1 ? '+' : '…'
 }
 
+// Các dòng của phiếu lương (dùng chung cho file Excel và xem trên màn hình)
+// mỗi dòng: [nhãn, giá trị, kiểu] kiểu: 'h' tiêu đề nhóm, 'b' đậm, 'm' tiền, 'mb' tiền đậm, 't' tổng, '' thường
+function dongPhieu(e, p, s, mins, late, tenBP) {
+  const R = []
+  R.push(['Mã nhân viên', e.code, ''], ['Họ tên', e.full_name, 'b'], ['Chức vụ', e.title || '', ''], ['Bộ phận', tenBP || e.department, ''], ['Kiểu công', KIEU[e.kieu], ''])
+  R.push(['CÁC KHOẢN THU NHẬP (THEO THÁNG)', '', 'h'])
+  for (const [k, v] of [['Lương cơ bản', s.base], ['Trách nhiệm', s.trach_nhiem], ['Ăn trưa', s.an_trua], ['Điện thoại', s.dien_thoai], ['Xăng xe', s.xang_xe], ['Nhà ở', s.nha_o], ['Hỗ trợ thêm', s.ho_tro_them]]) if (Number(v)) R.push([k, Number(v), 'm'])
+  R.push(['Tổng thu nhập', Number(p.tong_thu_nhap), 'mb'])
+  R.push(['NGÀY CÔNG', '', 'h'], ['Ngày công chuẩn', Number(p.chuan), ''], ['Ngày công thực tế', Number(p.cong), 'b'])
+  if (['ca_7', 'ca_8', 'tai_xe'].includes(e.kieu)) R.push(['Tổng giờ làm', +(mins / 60).toFixed(1), ''])
+  if (late) R.push(['Phút đi trễ / về sớm', late, ''])
+  if (Number(p.phep_con) || p.phep_con === 0) R.push(['Phép năm còn lại', Number(p.phep_con), ''])
+  R.push(['TIỀN LƯƠNG', '', 'h'])
+  R.push(['Lương theo ngày công', Number(p.luong) - Number(p.truc_le) - Number(p.tien_lt || 0) + Number(p.da_chi_le || 0), 'm'])
+  if (Number(p.tien_lt)) R.push([`Làm thêm giờ (${Number(p.gio_lt)} giờ)`, Number(p.tien_lt), 'm'])
+  if (Number(p.truc_le)) R.push(['Đi làm ngày lễ (+500.000 đ/ngày)', Number(p.truc_le), 'm'])
+  if (Number(p.da_chi_le)) R.push(['Trừ tiền lễ đã chi trước', -Number(p.da_chi_le), 'm'])
+  R.push(['LƯƠNG THỰC TẾ (TẠM TÍNH)', Number(p.luong), 't'])
+  return R
+}
+
 export default function BangCong({ me }) {
   const [month, setMonth] = useState(monthStart(todayVN()))
   const [data, setData] = useState(null)
   const [locked, setLocked] = useState(false)
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const [xem, setXem] = useState(null)   // { e, tab }
+  const [S, setS] = useState(null)       // mức lương đang áp dụng, tải khi mở phiếu
+  async function moXem(e, tab = 'phieu') {
+    setXem({ e, tab })
+    if (!S) {
+      const sal = await sb.from('salaries').select('*').lte('effective_month', month).order('effective_month', { ascending: false })
+      const o = {}; for (const r of sal.data || []) if (!o[r.employee_id]) o[r.employee_id] = r
+      setS(o)
+    }
+  }
   const n = daysInMonth(month)
   const days = Array.from({ length: n }, (_, i) => addDays(month, i))
 
@@ -51,7 +83,7 @@ export default function BangCong({ me }) {
     setData({ emps, A, L, P, depts: Object.fromEntries((dp.data || []).map(d => [d.code, d.name])) })
     setLocked(!!lk.data)
   }
-  useEffect(() => { load() }, [month])
+  useEffect(() => { load(); setS(null); setXem(null) }, [month])
 
   async function toggleLock() {
     const mm = month.slice(5, 7) + '/' + month.slice(0, 4)
@@ -106,7 +138,7 @@ export default function BangCong({ me }) {
     ws3.getRow(1).font = { bold: true }; ws3.columns.forEach((c, i) => { c.width = [8, 24, 16][i] || 13 }); ws3.getColumn(9).width = 20
     ws3.views = [{ state: 'frozen', ySplit: 1 }]
     const buf = await wb.xlsx.writeBuffer()
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `bang-cong-${month.slice(0, 7)}.xlsx`; a.click()
+    await luuFile(buf, `bang-cong-${month.slice(0, 7)}.xlsx`)
   }
 
   // Bảng chấm công đúng mẫu file lương cũ của kế toán (sheet T12, vùng tên CCT12_26 cho công thức VLOOKUP)
@@ -175,7 +207,7 @@ export default function BangCong({ me }) {
     ws.views = [{ state: 'frozen', xSplit: 3, ySplit: 7 }]
     wb.definedNames.add(`'${sh}'!$B$8:$AL$${last}`, `CCT${mm}_${yy}`)
     const buf = await wb.xlsx.writeBuffer()
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `cham-cong-mau-cu-${sh}-${month.slice(0, 4)}.xlsx`; a.click()
+    await luuFile(buf, `cham-cong-mau-cu-${sh}-${month.slice(0, 4)}.xlsx`)
   }
 
   // Phiếu lương: mỗi nhân viên một trang, để in hoặc gửi riêng từng người
@@ -198,34 +230,21 @@ export default function BangCong({ me }) {
       used.add(nm)
       const ws = wb.addWorksheet(nm, { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } })
       ws.columns = [{ width: 34 }, { width: 20 }]
-      const r = (a, b, o = {}) => { const row = ws.addRow([a, b]); if (o.bold) row.font = { bold: true }; if (o.money) row.getCell(2).numFmt = money; return row }
-      r('PHIẾU LƯƠNG THÁNG ' + mm, '', { bold: true }).getCell(1).font = { bold: true, size: 14 }
-      r('HNT Logistics / Khải San Food', '')
-      ws.addRow([])
-      r('Mã nhân viên', e.code); r('Họ tên', e.full_name, { bold: true }); r('Chức vụ', e.title || ''); r('Bộ phận', data.depts[e.department] || e.department); r('Kiểu công', KIEU[e.kieu])
-      ws.addRow([])
-      r('CÁC KHOẢN THU NHẬP (THEO THÁNG)', '', { bold: true })
-      const items = [['Lương cơ bản', s.base], ['Trách nhiệm', s.trach_nhiem], ['Ăn trưa', s.an_trua], ['Điện thoại', s.dien_thoai], ['Xăng xe', s.xang_xe], ['Nhà ở', s.nha_o], ['Hỗ trợ thêm', s.ho_tro_them]]
-      for (const [k, v] of items) if (Number(v)) r(k, Number(v), { money: true })
-      r('Tổng thu nhập', Number(p.tong_thu_nhap), { bold: true, money: true })
-      ws.addRow([])
-      r('NGÀY CÔNG', '', { bold: true })
-      r('Ngày công chuẩn', Number(p.chuan)); r('Ngày công thực tế', Number(p.cong))
-      if (['ca_7', 'ca_8', 'tai_xe'].includes(e.kieu)) r('Tổng giờ làm', +(mins / 60).toFixed(1))
-      if (late) r('Phút đi trễ / về sớm', late)
-      ws.addRow([])
-      if (Number(p.phep_con) || p.phep_con === 0) r('Phép năm còn lại', Number(p.phep_con))
-      ws.addRow([])
-      r('Lương theo ngày công', Number(p.luong) - Number(p.truc_le) - Number(p.tien_lt || 0), { money: true })
-      if (Number(p.tien_lt)) r(`Làm thêm giờ (${Number(p.gio_lt)} giờ)`, Number(p.tien_lt), { money: true })
-      if (Number(p.truc_le)) r('Đi làm ngày lễ (+500.000 đ/ngày)', Number(p.truc_le), { money: true })
-      const tot = r('LƯƠNG THỰC TẾ (TẠM TÍNH)', Number(p.luong), { bold: true, money: true }); tot.getCell(2).font = { bold: true, size: 12 }
+      ws.addRow(['PHIẾU LƯƠNG THÁNG ' + mm]).font = { bold: true, size: 14 }
+      ws.addRow(['HNT Logistics / Khải San Food'])
+      for (const [k, v, t] of dongPhieu(e, p, s, mins, late, data.depts[e.department])) {
+        if (t === 'h') ws.addRow([])
+        const row = ws.addRow([k, v])
+        if (t === 'h' || t === 'b' || t === 'mb' || t === 't') row.font = { bold: true }
+        if (t.startsWith('m') || t === 't') row.getCell(2).numFmt = money
+        if (t === 't') row.getCell(2).font = { bold: true, size: 12 }
+      }
       ws.addRow([])
       ws.addRow(['Chưa trừ bảo hiểm và thuế thu nhập cá nhân (kế toán tính riêng).']).font = { italic: true, size: 9 }
     }
     if (!used.size) return setErr('Chưa có dữ liệu lương để xuất phiếu.')
     const buf = await wb.xlsx.writeBuffer()
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `phieu-luong-${month.slice(0, 7)}.xlsx`; a.click()
+    await luuFile(buf, `phieu-luong-${month.slice(0, 7)}.xlsx`)
   }
 
   if (!data) return <p className="note">{err || 'Đang tính bảng công…'}</p>
@@ -244,9 +263,9 @@ export default function BangCong({ me }) {
       </div>
       <div className="row">
         <div><label htmlFor="m">Tháng</label><input id="m" type="month" value={month.slice(0, 7)} onChange={e => setMonth(e.target.value + '-01')} /></div>
-        <button className="btn" onClick={exportXlsx}>Tải Excel</button>
-        <button className="btn" onClick={exportPayslips}>Phiếu lương</button>
-        <button className="btn" onClick={exportMauCu}>Excel mẫu cũ</button>
+        <button className="btn" onClick={exportXlsx}>📥 Excel bảng công</button>
+        <button className="btn" onClick={exportPayslips}>📥 Excel phiếu lương</button>
+        <button className="btn" onClick={exportMauCu}>📥 Excel mẫu cũ</button>
         <button className="btn" onClick={toggleLock}>{locked ? 'Mở lại tháng' : 'Chốt công tháng'}</button>
         {busy && <span className="note">Đang cập nhật…</span>}
       </div>
@@ -260,13 +279,14 @@ export default function BangCong({ me }) {
             const v = days.filter(d => data.A[e.id + '|' + d]?.absent).length
             const g = e.department !== lastMob ? (lastMob = e.department, <li key={'g' + e.department} className="grp-li">{data.depts[e.department] || 'Chưa xếp bộ phận'}</li>) : null
             return [g, (
-              <li key={e.id}>
+              <li key={e.id} className="bam" onClick={() => moXem(e)}>
                 <span><b>{e.full_name}</b><br /><span className="note">{KIEU[e.kieu]}{v > 0 && <span className="late"> · vắng {v}</span>}</span></span>
                 <span style={{ textAlign: 'right' }}><b>{Number(p.cong ?? 0).toLocaleString('vi-VN')}</b>/{Number(p.chuan ?? 0)} công<br /><span className="note">{p.luong != null ? vnd(p.luong) : 'chưa có mức lương'}{Number(p.gio_lt) ? ` · làm thêm ${Number(p.gio_lt)}h` : ''}{p.phep_con != null ? ` · phép còn ${Number(p.phep_con)}` : ''}</span></span>
+                <span className="mui" aria-hidden="true">›</span>
               </li>)]
           })}
         </ul>
-        <p className="note">Xem chi tiết từng ngày: bấm Tải Excel, hoặc mở trên máy tính.</p>
+        <p className="note">Bấm vào tên từng người để xem phiếu lương và công từng ngày ngay trên điện thoại.</p>
       </div>
       <div className="panel scroll desk">
         <table>
@@ -277,7 +297,7 @@ export default function BangCong({ me }) {
               const head = e.department !== lastDept ? (lastDept = e.department, <tr className="grp" key={'g' + e.department}><td colSpan={n + 6}>{data.depts[e.department] || 'Chưa xếp bộ phận'}</td></tr>) : null
               return [head, (
                 <tr key={e.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}><b>{e.full_name}</b><br /><span className="note">{KIEU[e.kieu]}</span></td>
+                  <td style={{ whiteSpace: 'nowrap' }}><button className="lnk" onClick={() => moXem(e)}><b>{e.full_name}</b></button><br /><span className="note">{KIEU[e.kieu]}</span></td>
                   {days.map(d => { const s = sym(e, data.A[e.id + '|' + d], data.L[e.id + '|' + d]); return <td key={d} className={'c' + (s === 'V' ? ' late' : '')}>{s}</td> })}
                   <td className="n"><b>{Number(p.cong ?? 0).toFixed(2)}</b></td>
                   <td className="n">{Number(p.chuan ?? 0)}</td>
@@ -289,6 +309,46 @@ export default function BangCong({ me }) {
           </tbody>
         </table>
       </div>
+      {xem && (() => {
+        const e = xem.e, p = data.P[e.id] || {}, sl = S?.[e.id]
+        let mins = 0, late = 0
+        for (const d of days) { const a = data.A[e.id + '|' + d]; if (a) { mins += a.worked_min; late += a.late_min + a.early_min } }
+        const fm = (v, t) => t.startsWith('m') || t === 't' ? vnd(v) : v
+        return (
+          <div className="sheet-bg" onClick={() => setXem(null)}>
+            <div className="sheet" role="dialog" aria-label={'Chi tiết ' + e.full_name} onClick={ev => ev.stopPropagation()}>
+              <div className="sheet-hd">
+                <div><b>{e.full_name}</b><br /><span className="note">{e.code} · tháng {month.slice(5, 7)}/{month.slice(0, 4)}</span></div>
+                <button className="iconbtn" aria-label="Đóng" onClick={() => setXem(null)}>✕</button>
+              </div>
+              <div className="seg" style={{ marginBottom: 12 }}>
+                <button className={xem.tab === 'phieu' ? 'on' : ''} onClick={() => setXem({ ...xem, tab: 'phieu' })}>💰 Phiếu lương</button>
+                <button className={xem.tab === 'ngay' ? 'on' : ''} onClick={() => setXem({ ...xem, tab: 'ngay' })}>📅 Công từng ngày</button>
+              </div>
+              {xem.tab === 'phieu' && (!S ? <p className="note">Đang tải…</p> : !sl || !data.P[e.id] ? <p className="note">Người này chưa có mức lương tháng này.</p> : (
+                <div className="phieu">
+                  {dongPhieu(e, p, sl, mins, late, data.depts[e.department]).map(([k, v, t], i) => t === 'h'
+                    ? <div key={i} className="ph-h">{k}</div>
+                    : <div key={i} className={'ph-r' + (t === 'b' || t === 'mb' ? ' dam' : '') + (t === 't' ? ' tong' : '')}><span>{k}</span><span>{fm(v, t)}</span></div>)}
+                  <p className="note" style={{ marginTop: 10 }}>Chưa trừ bảo hiểm và thuế thu nhập cá nhân (kế toán tính riêng).</p>
+                </div>
+              ))}
+              {xem.tab === 'ngay' && (
+                <ul className="hist">
+                  {days.map(d => {
+                    const a = data.A[e.id + '|' + d], l = data.L[e.id + '|' + d], sy = sym(e, a, l)
+                    return (
+                      <li key={d}>
+                        <NgayTag day={d} />
+                        <span style={{ flex: 1 }}>{l ? (l.loai.startsWith('nua') ? 'Nghỉ phép nửa ngày' : l.loai === 'khong_luong' ? 'Nghỉ không lương' : 'Nghỉ phép') : !a ? <span className="note">—</span> : a.absent ? <span className="late">Vắng</span> : <>{hhmm(a.in_at)}–{a.out_at ? hhmm(a.out_at) : '…'}{(a.late_min + a.early_min) > 0 && <span className={e.deduct_late ? 'late' : 'note'}> · trễ/sớm {a.late_min + a.early_min}′</span>}</>}</span>
+                        {sy && <span className={'chip ' + (sy === 'V' ? 'bad' : sy.startsWith('P') || sy === 'KL' ? 'wait' : 'ok')} style={{ minWidth: 44, justifyContent: 'center' }}>{sy}</span>}
+                      </li>)
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>)
+      })()}
       <p className="note">Ký hiệu: số = giờ làm, + cả ngày, − nửa ngày, T trực, V vắng, P phép, KL nghỉ không lương.</p>
     </div>
   )

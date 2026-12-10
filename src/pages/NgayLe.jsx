@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { todayVN, dmy, weekday } from '../lib/time.js'
 import { parseLe } from '../lib/parseLe.js'
-import { NgayTag } from '../lib/ui.jsx'
+import { NgayTag, luuFile } from '../lib/ui.jsx'
 import { GuiDeNghi, DeNghiChoGD, ChiTienLe, TT_TRUC } from '../TrucLe.jsx'
 
 // Excel: dòng có ô ngày + ô chữ thì lấy thẳng; còn lại ghép chữ để tìm ngày
@@ -33,7 +33,7 @@ async function downloadTemplate() {
   ws.getRow(1).font = { bold: true }
   ws.getCell('D1').value = 'Mỗi dòng một ngày nghỉ. Xoá 2 dòng ví dụ, điền ngày thật rồi tải lên app.'
   const buf = await wb.xlsx.writeBuffer()
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = 'mau-lich-nghi-le.xlsx'; a.click()
+  await luuFile(buf, 'mau-lich-nghi-le.xlsx')
 }
 
 const OFFICE = ['ke_toan', 'giam_doc']
