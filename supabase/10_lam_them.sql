@@ -2,6 +2,40 @@
 -- Hệ số (%) chỉnh trong app: ngày thường, ngày nghỉ hằng tuần, ngày lễ. Chị Ngân chọn 100% (10/12/2026).
 insert into cai_dat values ('lt_thuong', '100'), ('lt_nghi', '100'), ('lt_le', '100') on conflict (k) do update set v = excluded.v;
 
+-- ---------- Ngày lễ (chị Ngân 10/12/2026): đi làm ngày lễ được hưởng lương ngày lễ + 500.000 đ ----------
+-- Công tháng: ngày lễ có lương đã tính 1 công, nên công đi làm ngày lễ không cộng thêm lần nữa.
+create or replace function cong_thang(emp uuid, m date) returns numeric language plpgsql stable security definer as $$
+declare em employees; base numeric; phep numeric; le numeric; vang int; len int;
+begin
+  select * into em from employees where id = emp;
+  m := date_trunc('month', m)::date;
+  select coalesce(sum(case when loai = 'phep_co_luong' then 1 when loai = 'nua_ngay_co_luong' then 0.5 else 0 end),0)
+    into phep from leaves where employee_id = emp and status = 'da_duyet' and date_trunc('month', day) = m;
+  select count(*) into le from holidays where paid and date_trunc('month', day) = m
+    and not (em.off_rule in ('CN','CN_CHIEU_T7') and extract(dow from day) = 0);
+  if em.kieu = 'co_dinh' then return cong_chuan(emp, m); end if;
+  if em.kieu in ('truc_24_48','truc_48_48') then
+    len := case em.kieu when 'truc_24_48' then 1 else 2 end;
+    select count(*) into vang from attendance_days where employee_id = emp and absent and date_trunc('month', work_date) = m;
+    return greatest(0, cong_chuan(emp, m) - vang * len);
+  end if;
+  select coalesce(sum(a.cong),0) into base from attendance_days a where a.employee_id = emp and date_trunc('month', a.work_date) = m
+    and not exists (select 1 from holidays h where h.day = a.work_date and h.paid);
+  return base + phep + le;
+end $$;
+
+-- Tiền ngày lễ: 500.000 đ cho mỗi ngày lễ có đi làm (đã chấm công) hoặc được phân trực
+create or replace function tien_le(emp uuid, m date) returns numeric language sql stable security definer as $$
+  select coalesce(sum(t.bonus), 0) from (
+    select h.day, max(coalesce(d.bonus, 500000)) bonus
+    from holidays h
+    left join holiday_duty d on d.day = h.day and d.employee_id = emp
+    left join attendance_days a on a.work_date = h.day and a.employee_id = emp and not a.absent and a.in_at is not null
+    where h.paid and date_trunc('month', h.day) = date_trunc('month', m) and (d.day is not null or a.work_date is not null)
+    group by h.day) t
+$$;
+revoke execute on function tien_le(uuid, date) from public, anon, authenticated;
+
 -- Giờ làm thêm trong tháng của một người, và phần công đã lỡ tính vào công thường (để không trả 2 lần)
 create or replace function lam_them(emp uuid, m date,
   out gio_thuong numeric, out gio_nghi numeric, out gio_le numeric, out cong_lt numeric)
@@ -21,7 +55,7 @@ begin
     nghi_tuan := extract(dow from a.work_date) = 0 and em.off_rule in ('CN', 'CN_CHIEU_T7');
     if le or nghi_tuan then
       ot := a.worked_min;
-      cong_lt := cong_lt + a.cong;                       -- cả ngày là làm thêm
+      if not le then cong_lt := cong_lt + a.cong; end if;  -- ngày lễ: công đi làm đã không cộng vào công tháng
     else
       chuan := case when em.kieu = 'hanh_chinh' then
                  case when extract(dow from a.work_date) = 6 and em.off_rule = 'CN_CHIEU_T7' then 210 else 450 end
@@ -66,7 +100,7 @@ begin
     employee_id := e.id; code := e.code; full_name := e.full_name;
     cong := cong_thang(e.id, m); chuan := cong_chuan(e.id, m);
     tong_thu_nhap := s.base + s.trach_nhiem + s.an_trua + s.dien_thoai + s.xang_xe + s.nha_o + s.ho_tro_them;
-    truc_le := coalesce((select sum(bonus) from holiday_duty h where h.employee_id = e.id and date_trunc('month', h.day) = m), 0);
+    truc_le := tien_le(e.id, m);
     select * into l from lam_them(e.id, m);
     gio_lt := l.gio_thuong + l.gio_nghi + l.gio_le; cong_lt := l.cong_lt;
     tien_lt := tien_lam_them(e.id, m, tong_thu_nhap, chuan);
@@ -97,7 +131,7 @@ begin
   dien_thoai := coalesce(sl.dien_thoai, 0); xang_xe := coalesce(sl.xang_xe, 0); nha_o := coalesce(sl.nha_o, 0);
   ho_tro_them := coalesce(sl.ho_tro_them, 0);
   tong_thu_nhap := base + trach_nhiem + an_trua + dien_thoai + xang_xe + nha_o + ho_tro_them;
-  truc_le := coalesce((select sum(h.bonus) from holiday_duty h where h.employee_id = em.id and date_trunc('month', h.day) = m), 0);
+  truc_le := tien_le(em.id, m);
   select * into l from lam_them(em.id, m);
   gio_lt := l.gio_thuong + l.gio_nghi + l.gio_le; cong_lt := l.cong_lt;
   tien_lt := tien_lam_them(em.id, m, tong_thu_nhap, chuan);
