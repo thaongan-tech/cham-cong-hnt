@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { todayVN, addDays, mondayOf, dmy, weekday, vnISO, hhmm } from '../lib/time.js'
 import { GioChon } from '../lib/ui.jsx'
-import { GioLam, useNguong } from '../lib/gioLam.jsx'
+import { GioLam, useNguong, phanTich } from '../lib/gioLam.jsx'
+import { NutChon } from '../lib/ui.jsx'
 
 // Giá trị một ô: '' (chưa xếp) | 'OFF' | mã ca mẫu (PN-S) | 'G|07:00|15:00' (giờ khác)
 const gioCua = (v, tpl) => {
@@ -46,6 +47,8 @@ export default function XepCa({ me }) {
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
   const [moi, setMoi] = useState({ site: '', name: 'Ca sáng', s: '07:00', e: '15:00' })
   const [nguong] = useNguong()
+  const [gui, setGui] = useState(null)         // lần gửi lịch tuần này của tôi
+  const [hoi, setHoi] = useState(null)         // bước hỏi lại trước khi gửi
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i))
   const office = ['ke_toan', 'giam_doc'].includes(me.role)
 
@@ -72,6 +75,8 @@ export default function XepCa({ me }) {
     const g = {}
     for (const r of s.data || []) g[r.employee_id + '|' + r.work_date] = toCell(r, tp, byId[r.employee_id])
     setGrid(g); setDoi(false)
+    const { data: gg } = await sb.from('lich_tuan_gui').select('*').eq('week', days[0]).eq('created_by', me.id).maybeSingle()
+    setGui(gg || null); setHoi(null)
   }
   useEffect(() => { load() }, [week])
 
@@ -101,9 +106,19 @@ export default function XepCa({ me }) {
       const endDay = c.e <= c.s ? addDays(d, 1) : d
       up.push({ employee_id: e.id, work_date: d, is_off: false, site: c.site || e.main_site, start_at: vnISO(d, c.s), end_at: vnISO(endDay, c.e), created_by: me.id })
     }
-    if (thieu.length) return setErr('Chưa chọn đủ giờ vào và giờ ra: ' + thieu.join(', '))
+    if (thieu.length) { setErr('Chưa chọn đủ giờ vào và giờ ra: ' + thieu.join(', ')); return false }
     const { error } = await sb.from('schedules').upsert(up, { onConflict: 'employee_id,work_date' })
-    if (error) setErr(error.message); else { await load(); setMsg(`Đã lưu lịch cho ${up.length} ô.`) }
+    if (error) { setErr(error.message); return false }
+    await load(); setMsg(`Đã lưu lịch cho ${up.length} ô.`); return true
+  }
+
+  async function guiLich() {
+    setErr('')
+    const ghi = hoi.ghi_chu || ''
+    if (doi && !(await save())) return
+    const { error } = await sb.rpc('gui_lich_tuan', { w: days[0], ghi_chu: ghi })
+    if (error) return setErr(error.message)
+    setMsg('Đã gửi lịch tuần ' + dmy(days[0]) + '. Cảm ơn bạn!'); setHoi(null); load()
   }
 
   async function themCa() {
@@ -118,6 +133,9 @@ export default function XepCa({ me }) {
   const gioTuan = (e) => days.reduce((s, d) => { const c = gioCua(grid[e.id + '|' + d], tpl); return s + (c && !c.thieu ? soGio(c.s, c.e) : 0) }, 0)
   const ten = (v) => v === 'OFF' ? 'OFF' : v?.startsWith('G|') ? v.slice(2).replace('|', '–') : tpl[v] ? `${tpl[v].start_time.slice(0, 5)}–${tpl[v].end_time.slice(0, 5)}` : ''
   const nhanVienCa = emps.filter(e => e.kieu !== 'hanh_chinh')
+  const han = addDays(days[0], -1)
+  const chuaXep = emps.filter(e => e.kieu !== 'hanh_chinh' && days.some(d => !grid[e.id + '|' + d]))
+  const khongNghi = emps.filter(e => e.kieu !== 'hanh_chinh' && days.every(d => grid[e.id + '|' + d] && grid[e.id + '|' + d] !== 'OFF'))
   const gioRows = nhanVienCa.map(e => ({ employee_id: e.id, full_name: e.full_name, nhom: (e.department || '') + (e.department === 'KSF_CH' ? ' · ' + (e.main_site || '') : ''), gio: Math.round(gioTuan(e) * 10) / 10 }))
 
   return (
@@ -129,6 +147,32 @@ export default function XepCa({ me }) {
         <button className="btn" onClick={copyPrev}>Chép tuần trước</button>
         <button className="btn pri" onClick={save}>Lưu lịch{doi ? ' •' : ''}</button>
       </div>
+      {me.role !== 'giam_doc' && me.role !== 'ke_toan' && (
+        <div className={gui ? 'ok-box' : 'warn-box'} style={{ margin: 0 }}>
+          {gui ? <>✅ Đã gửi lịch tuần này lúc {hhmm(gui.gui_luc)} {dmy(gui.gui_luc.slice(0, 10))}{gui.dung_han ? '' : ' (trễ hạn)'}. Sửa lịch xong nhớ gửi lại.</>
+            : <>📅 Hạn gửi lịch tuần {dmy(days[0])}: <b>12:00 Chủ nhật {dmy(han)}</b>.</>}
+          {!hoi && <> <button className="btn pri" style={{ marginLeft: 8 }} onClick={() => setHoi({ hop_ly: false, khong_sua: false, ghi_chu: '' })}>{gui ? 'Gửi lại lịch' : 'Gửi lịch tuần'}</button></>}
+          {hoi && (
+            <div className="form-mau" style={{ marginTop: 8 }}>
+              <b>Kiểm tra lại trước khi gửi</b>
+              <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                {chuaXep.length > 0 ? <li className="late">Còn {chuaXep.length} người có ngày chưa xếp: {chuaXep.map(e => e.full_name).join(', ')}</li> : <li>Mọi người đã được xếp đủ 7 ngày.</li>}
+                {khongNghi.length > 0 && <li className="late">Không có ngày nghỉ trong tuần: {khongNghi.map(e => e.full_name).join(', ')}</li>}
+                {phanTich(gioRows, nguong).flatMap(n => [...n.nhieu, ...n.it]).map(r => <li key={r.employee_id} className="late">{r.full_name}: {r.gio} giờ, lệch {r.lech > 0 ? '+' : ''}{r.lech}% so với trung bình</li>)}
+              </ul>
+              <label>1. Lịch đã hợp lý chưa?</label>
+              <NutChon value={hoi.hop_ly ? 'co' : ''} onChange={v => setHoi({ ...hoi, hop_ly: v === 'co' })} options={[['co', 'Hợp lý']]} />
+              <label>2. Cần sửa lại gì không?</label>
+              <NutChon value={hoi.khong_sua ? 'khong' : ''} onChange={v => setHoi({ ...hoi, khong_sua: v === 'khong' })} options={[['khong', 'Không cần sửa']]} />
+              <div style={{ marginTop: 8 }}><label htmlFor="lgc">Ghi chú (không bắt buộc)</label><input id="lgc" style={{ width: '100%' }} value={hoi.ghi_chu} onChange={e => setHoi({ ...hoi, ghi_chu: e.target.value })} /></div>
+              <div className="row" style={{ margin: '10px 0 0' }}>
+                <button className="btn pri" disabled={!hoi.hop_ly || !hoi.khong_sua} onClick={guiLich}>Xác nhận gửi lịch</button>
+                <button className="btn" onClick={() => setHoi(null)}>Quay lại sửa</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <p className="note" style={{ margin: 0 }}>Bấm vào từng ô để chọn ca có sẵn, Nghỉ (OFF), hoặc "Giờ khác…" để chọn giờ vào, giờ ra. Ô để trống: nhân viên hành chính theo giờ 8:00–17:30.</p>
       {msg && <p className="note">{msg}</p>}{err && <p className="err">{err}</p>}
 

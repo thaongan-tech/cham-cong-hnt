@@ -36,6 +36,10 @@ async function baoQuanLy(admin, vapid, origin) {
   for (const r of data) {
     const msg = r.loai === 'don'
       ? { title: 'Có đơn mới chờ duyệt', body: `Đơn của ${r.danh_sach}. Mở app, vào mục Duyệt đơn.`, url: '/#don' }
+      : r.loai === 'chi'
+      ? { title: 'Đề xuất chi tiền lễ', body: 'Kỳ lễ vừa kết thúc. Mở app, vào mục Ngày lễ để duyệt chi 500.000 đ/ngày.', url: '/#le' }
+      : r.loai === 'truc'
+      ? { title: 'Đề nghị trực lễ chờ chị xác nhận', body: `${r.danh_sach}. Mở app, vào mục Ngày lễ.`, url: '/#le' }
       : r.loai === 'duyet'
       ? { title: 'Quá 1 giờ chưa duyệt chấm công', body: `${r.danh_sach}. Mở app, vào mục Duyệt công.`, url: '/#duyet' }
       : { title: 'Nhân viên chưa vào ca', body: `${r.danh_sach} chưa chấm công vào ca.`, url: '/#tq' }

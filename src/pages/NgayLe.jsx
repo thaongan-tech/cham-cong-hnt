@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { todayVN, dmy, weekday } from '../lib/time.js'
 import { parseLe } from '../lib/parseLe.js'
+import { GuiDeNghi, DeNghiChoGD, ChiTienLe, TT_TRUC } from '../TrucLe.jsx'
 
 // Excel: dòng có ô ngày + ô chữ thì lấy thẳng; còn lại ghép chữ để tìm ngày
 async function readExcel(f, defYear) {
@@ -59,6 +60,7 @@ export default function NgayLe({ me }) {
   const [hol, setHol] = useState([])
   const [staff, setStaff] = useState([])
   const [duty, setDuty] = useState([])
+  const [deNghi, setDeNghi] = useState([])
   const [pick, setPick] = useState('')
   const [add, setAdd] = useState({ day: '', name: '' })
   const [draft, setDraft] = useState(null)
@@ -74,6 +76,7 @@ export default function NgayLe({ me }) {
       sb.from('employees').select('id,full_name,main_site,kieu').eq('active', true).neq('kieu', 'co_dinh').order('full_name'),
       sb.from('holiday_duty').select('*').gte('day', `${year}-01-01`).lte('day', `${year}-12-31`),
     ])
+    sb.from('de_nghi_truc_le').select('*').eq('created_by', me.id).gte('day', `${year}-01-01`).then(({ data }) => setDeNghi(data || []))
     if (h.error) return setErr(h.error.message)
     setHol(h.data || []); setDuty(d.data || [])
     setStaff((e.data || []).filter(x => x.id !== me.id || office))
@@ -146,6 +149,7 @@ export default function NgayLe({ me }) {
         </>}
       </div>
       {msg && <p className="note" style={{ margin: 0 }}>{msg}</p>}
+      {me.role === 'giam_doc' && <DeNghiChoGD onXong={m => { setMsg(m); load() }} />}
       {err && <p className="err" style={{ margin: 0 }}>{err}</p>}
 
       {office && !draft && (
@@ -186,7 +190,8 @@ export default function NgayLe({ me }) {
               <span className="row" style={{ margin: 0 }}>
                 {manager
                   ? <button className="btn" onClick={() => setPick(pick === h.day ? '' : h.day)}>{pick === h.day ? 'Đóng' : 'Đăng ký trực'}</button>
-                  : duty.some(d => d.day === h.day && d.employee_id === me.id) && <span className="chip ok">Bạn trực ngày này</span>}
+                  : duty.some(d => d.day === h.day && d.employee_id === me.id && d.trang_thai === 'da_duyet') ? <span className="chip ok">Bạn trực ngày này</span>
+                  : duty.some(d => d.day === h.day && d.employee_id === me.id) && <span className="chip wait">Dự kiến trực, chờ duyệt</span>}
                 {office && <button className="btn" onClick={() => del(h.day)}>Xoá</button>}
               </span>
             </li>
@@ -204,16 +209,22 @@ export default function NgayLe({ me }) {
       {manager && pick && (
         <div className="panel">
           <h2>Trực lễ {weekday(pick)} {dmy(pick)}</h2>
-          <p className="note">Tick người đi làm ngày lễ này. Mỗi người trực được cộng 500.000 đ vào lương tháng.</p>
+          <p className="note">{me.role === 'giam_doc' ? 'Tick người đi làm ngày lễ này. Chị tick là duyệt luôn.' : 'Bước 1: tick người đi làm ngày lễ. Bước 2: bấm Gửi đề nghị cho Giám đốc, trả lời 3 câu kiểm tra rồi xác nhận. Giám đốc duyệt xong mới tính 500.000 đ/ngày.'}</p>
           <ul className="hist">
-            {staff.map(s => (
-              <li key={s.id}><label style={{ display: 'flex', gap: 10, alignItems: 'center', margin: 0, color: 'inherit', fontSize: 15 }}>
-                <input type="checkbox" style={{ minHeight: 0 }} checked={dutyOn.has(s.id)} onChange={e => toggleDuty(s.id, e.target.checked)} />{s.full_name}</label>
-                <span className="note">{s.main_site}</span></li>
-            ))}
+            {staff.map(s => {
+              const r = duty.find(d => d.day === pick && d.employee_id === s.id)
+              const khoa = r && r.trang_thai !== 'nhap' && me.role !== 'giam_doc'
+              return (
+                <li key={s.id}><label style={{ display: 'flex', gap: 10, alignItems: 'center', margin: 0, color: 'inherit', fontSize: 15 }}>
+                  <input type="checkbox" style={{ minHeight: 0 }} checked={dutyOn.has(s.id)} disabled={khoa} onChange={e => toggleDuty(s.id, e.target.checked)} />{s.full_name}</label>
+                  <span className="note">{s.main_site}{r && <> <span className={'chip ' + TT_TRUC[r.trang_thai || 'da_duyet'][1]}>{TT_TRUC[r.trang_thai || 'da_duyet'][0]}</span></>}</span></li>
+              )
+            })}
           </ul>
+          {me.role !== 'giam_doc' && <GuiDeNghi day={pick} nguoi={staff.filter(s => dutyOn.has(s.id)).map(s => ({ ...s, trang_thai: duty.find(d => d.day === pick && d.employee_id === s.id)?.trang_thai }))} deNghi={deNghi.find(x => x.day === pick)} onXong={m => { setMsg(m); load() }} />}
         </div>
       )}
+      {office && <ChiTienLe me={me} />}
     </div>
   )
 }

@@ -4,6 +4,30 @@ import { todayVN, dmy, weekday, hhmm, monthStart, addDays, daysInMonth } from '.
 import { NutChon } from '../lib/ui.jsx'
 import { GioLam, useNguong } from '../lib/gioLam.jsx'
 
+// Kế toán, Giám đốc: ai đã gửi lịch ca tuần sau
+function LichTuanGui() {
+  const tuanSau = addDays(todayVN(), 7 - ((new Date(todayVN() + 'T12:00:00+07:00').getUTCDay() + 6) % 7))
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    Promise.all([
+      sb.from('employees').select('id,full_name,role,department,main_site').eq('active', true).in('role', ['quan_ly_cua_hang', 'quan_ly_chuoi', 'truong_bo_phan']).order('full_name'),
+      sb.from('lich_tuan_gui').select('*').eq('week', tuanSau),
+    ]).then(([e, g]) => { const m = Object.fromEntries((g.data || []).map(x => [x.created_by, x])); setRows((e.data || []).map(x => ({ ...x, g: m[x.id] }))) })
+  }, [])
+  if (!rows?.length) return null
+  const da = rows.filter(r => r.g).length
+  return (
+    <div className="panel">
+      <h2>📅 Lịch ca tuần {dmy(tuanSau)}: {da}/{rows.length} quản lý đã gửi</h2>
+      <ul className="hist">{rows.map(r => (
+        <li key={r.id}><span><b>{r.full_name}</b><br /><span className="note">{r.department}{r.main_site ? ' · ' + r.main_site : ''}</span></span>
+          {r.g ? <span className={'chip ' + (r.g.dung_han ? 'ok' : 'wait')}>Đã gửi {hhmm(r.g.gui_luc)} {dmy(r.g.gui_luc.slice(0, 10))}{r.g.dung_han ? '' : ' (trễ)'}</span> : <span className="chip bad">Chưa gửi</span>}</li>
+      ))}</ul>
+      <p className="note" style={{ marginBottom: 0 }}>Hạn 12:00 Chủ nhật. App tự nhắc quản lý chưa gửi vào chiều Thứ Bảy và sáng Chủ nhật.</p>
+    </div>
+  )
+}
+
 // Giờ làm cả tháng của từng người: thực tế (theo chấm công) hoặc theo lịch xếp
 function GioThang() {
   const today = todayVN()
@@ -100,6 +124,7 @@ export default function TongQuan({ me }) {
       {day === today && <List title="Đang làm" items={dangLam} right={r => 'vào ' + hhmm(r.in_at)} />}
       {day === today && sap.length > 0 && <List title="Chưa tới giờ vào ca" items={sap} right={r => 'ca ' + hhmm(r.s)} />}
       <List title="Nghỉ phép" items={nghi} right={r => NGHI[r.nghi] || r.nghi} />
+      {['ke_toan', 'giam_doc'].includes(me.role) && <LichTuanGui />}
       <GioThang />
     </div>
   )
