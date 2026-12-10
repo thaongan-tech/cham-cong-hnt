@@ -41,7 +41,7 @@ export default function Login() {
     <form className="login panel" onSubmit={doi ? doiMatKhau : submit}>
       <div className="logo"><i>HNT</i></div>
       <h1>{doi ? 'Đổi mật khẩu' : 'HNT Connect'}</h1>
-      <p className="sub">{doi ? 'Đặt mật khẩu của riêng bạn' : 'Chấm công · Nhân sự · Chính sách · HNT Logistics, Khải San Food'}</p>
+      <p className="sub">{doi ? 'Đặt mật khẩu của riêng bạn' : 'App nhân sự HNT Logistics · Khải San Food'}</p>
       {ok && <p className="ok-box">{ok}</p>}
       <label htmlFor="phone">Số điện thoại hoặc email</label>
       <input id="phone" type="text" inputMode={phone.includes('@') ? 'email' : 'tel'} autoComplete="username" value={phone} onChange={e => setPhone(e.target.value)} style={o} required />
