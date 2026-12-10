@@ -60,6 +60,11 @@ export default function ChamCong({ me }) {
 
   async function onPhoto(e) {
     const f = e.target.files?.[0]; if (!f) return
+    // Chặn dùng ảnh cũ trong thư viện: ảnh phải vừa chụp (trong 3 phút)
+    if (f.lastModified && Date.now() - f.lastModified > 3 * 60e3) {
+      e.target.value = ''
+      return setErr('Ảnh này không phải vừa chụp. Bấm lại nút và chụp ảnh mới bằng máy ảnh, không chọn ảnh có sẵn.')
+    }
     setBusy(true); setErr(''); setMsg('Đang lấy vị trí…')
     try {
       const pos = await locate()
@@ -118,7 +123,7 @@ export default function ChamCong({ me }) {
               <span className="t">
                 {d.absent ? <span className="late">Vắng</span> : <>{hhmm(d.in_at)}–{d.out_at ? hhmm(d.out_at) : '…'}</>}
                 {(d.late_min + d.early_min) > 0 && <span className={me.deduct_late ? 'late' : ''}> · {d.late_min + d.early_min}′</span>}
-                {' '}{d.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : <span className="chip wait">Chờ duyệt</span>}
+                {' '}{d.status === 'da_duyet' ? <span className="chip ok">Đã duyệt</span> : d.duyet_vao_at ? <span className="chip ok">Đã duyệt vào ca</span> : <span className="chip wait">Chờ duyệt</span>}
               </span>
             </li>
           ))}
