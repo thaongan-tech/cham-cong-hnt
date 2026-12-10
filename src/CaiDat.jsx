@@ -9,6 +9,13 @@ export default function CaiDat({ me }) {
   const [nguong, luuNguong] = useNguong()
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
   const [buoc, setBuoc] = useState(0); const [go, setGo] = useState('')
+  const [lt, setLt] = useState(null)
+  useEffect(() => { sb.from('cai_dat').select('k,v').in('k', ['lt_thuong', 'lt_nghi', 'lt_le']).then(({ data }) => setLt(Object.fromEntries((data || []).map(r => [r.k, r.v])))) }, [])
+  async function doiLt(k, v) {
+    setErr(''); setMsg('')
+    const { error } = await sb.from('cai_dat').upsert({ k, v })
+    if (error) setErr(error.message); else { setLt({ ...lt, [k]: v }); setMsg('Đã lưu hệ số làm thêm giờ.') }
+  }
 
   useEffect(() => { sb.from('cai_dat').select('v').eq('k', 'thong_bao_bat').maybeSingle().then(({ data }) => setTb(data?.v || 'co')) }, [])
   async function doiTb(v) {
@@ -42,6 +49,13 @@ export default function CaiDat({ me }) {
       <label>Báo chênh lệch giờ làm khi một người lệch quá</label>
       <NutChon value={String(nguong)} onChange={v => doiNguong(Number(v))} options={[['10', '10%'], ['15', '15%'], ['20', '20%'], ['30', '30%'], ['40', '40%']]} />
       <p className="note">So với trung bình giờ làm của những người cùng cửa hàng / bộ phận. Trưởng bộ phận thấy gợi ý ở mục Xếp ca và Tổng quan.</p>
+
+      <label>Tiền làm thêm giờ (chỉ tính đơn tăng ca đã duyệt)</label>
+      {lt && [['lt_thuong', 'Ngày thường', ['100', '150']], ['lt_nghi', 'Ngày nghỉ hằng tuần', ['100', '150', '200']], ['lt_le', 'Ngày lễ', ['100', '200', '300']]].map(([k, ten, opts]) => (
+        <div key={k} className="row" style={{ margin: '4px 0' }}><span style={{ minWidth: 150 }}>{ten}</span>
+          <NutChon value={lt[k] || ''} onChange={v => doiLt(k, v)} options={opts.map(o => [o, o + '%'])} /></div>
+      ))}
+      <p className="note">Theo Bộ luật Lao động: ngày thường 150%, ngày nghỉ tuần 200%, ngày lễ 300% tiền một giờ làm. Tiền một giờ = tổng thu nhập ÷ công chuẩn ÷ số giờ một ngày.</p>
 
       {me?.role === 'giam_doc' && (
         <div className="warn-box" style={{ marginTop: 16 }}>

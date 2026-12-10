@@ -40,7 +40,8 @@ export default function TienCong({ me }) {
             <Row k="Tổng thu nhập cả tháng" v={vnd(t.tong_thu_nhap)} b />
             {shift && <Row k="Tổng giờ làm" v={n(t.gio_lam) + ' giờ'} />}
             {t.phut_tre > 0 && <Row k={me.deduct_late ? 'Phút trễ / về sớm (đã trừ vào công)' : 'Phút trễ / về sớm (chỉ ghi nhận)'} v={t.phut_tre + ' phút'} />}
-            <Row k={`Lương theo công (${n(t.tong_thu_nhap)} × ${n(t.cong)} ÷ ${n(t.chuan)})`} v={vnd(Number(t.luong) - Number(t.truc_le))} />
+            <Row k={`Lương theo công (${n(t.tong_thu_nhap)} × ${n(Number(t.cong) - Number(t.cong_lt || 0))} ÷ ${n(t.chuan)})`} v={vnd(Number(t.luong) - Number(t.truc_le) - Number(t.tien_lt || 0))} />
+            {Number(t.gio_lt) > 0 && <Row k={`Làm thêm giờ (${n(t.gio_lt)} giờ, đơn tăng ca đã duyệt)`} v={vnd(t.tien_lt)} />}
             {Number(t.truc_le) > 0 && <Row k="Tiền trực lễ" v={vnd(t.truc_le)} />}
             <Row k="TIỀN CÔNG TẠM TÍNH" v={vnd(t.luong)} b />
           </ul>

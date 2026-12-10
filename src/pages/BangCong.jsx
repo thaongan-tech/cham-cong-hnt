@@ -62,11 +62,11 @@ export default function BangCong({ me }) {
   async function exportXlsx() {
     const ExcelJS = (await import('exceljs')).default
     const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Bảng công ' + month.slice(5, 7) + '-' + month.slice(0, 4))
-    ws.addRow(['Mã NV', 'Họ tên', 'Chức vụ', 'Bộ phận', 'Kiểu công', ...days.map(d => d.slice(8)), 'Giờ làm', 'Phút trễ/sớm', 'Ngày công thực tế', 'Công chuẩn', 'Tổng thu nhập', 'Trực lễ', 'Lương tạm tính'])
+    ws.addRow(['Mã NV', 'Họ tên', 'Chức vụ', 'Bộ phận', 'Kiểu công', ...days.map(d => d.slice(8)), 'Giờ làm', 'Phút trễ/sớm', 'Ngày công thực tế', 'Công chuẩn', 'Tổng thu nhập', 'Trực lễ', 'Giờ làm thêm', 'Tiền làm thêm', 'Phép năm còn', 'Lương tạm tính'])
     for (const e of data.emps) {
       const p = data.P[e.id] || {}; let mins = 0, late = 0
       const cells = days.map(d => { const a = data.A[e.id + '|' + d]; if (a) { mins += a.worked_min; late += a.late_min + a.early_min } return sym(e, a, data.L[e.id + '|' + d]) })
-      ws.addRow([e.code, e.full_name, e.title, data.depts[e.department], KIEU[e.kieu], ...cells, +(mins / 60).toFixed(1), late, Number(p.cong ?? 0), Number(p.chuan ?? 0), Number(p.tong_thu_nhap ?? 0), Number(p.truc_le ?? 0), Number(p.luong ?? 0)])
+      ws.addRow([e.code, e.full_name, e.title, data.depts[e.department], KIEU[e.kieu], ...cells, +(mins / 60).toFixed(1), late, Number(p.cong ?? 0), Number(p.chuan ?? 0), Number(p.tong_thu_nhap ?? 0), Number(p.truc_le ?? 0), Number(p.gio_lt ?? 0), Number(p.tien_lt ?? 0), Number(p.phep_con ?? 0), Number(p.luong ?? 0)])
     }
     ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = i < 5 ? 18 : i < 5 + n ? 5 : 14 })
 
@@ -214,7 +214,10 @@ export default function BangCong({ me }) {
       if (['ca_7', 'ca_8', 'tai_xe'].includes(e.kieu)) r('Tổng giờ làm', +(mins / 60).toFixed(1))
       if (late) r('Phút đi trễ / về sớm', late)
       ws.addRow([])
-      r('Lương theo ngày công', Number(p.luong) - Number(p.truc_le), { money: true })
+      if (Number(p.phep_con) || p.phep_con === 0) r('Phép năm còn lại', Number(p.phep_con))
+      ws.addRow([])
+      r('Lương theo ngày công', Number(p.luong) - Number(p.truc_le) - Number(p.tien_lt || 0), { money: true })
+      if (Number(p.tien_lt)) r(`Làm thêm giờ (${Number(p.gio_lt)} giờ)`, Number(p.tien_lt), { money: true })
       if (Number(p.truc_le)) r('Tiền trực lễ', Number(p.truc_le), { money: true })
       const tot = r('LƯƠNG THỰC TẾ (TẠM TÍNH)', Number(p.luong), { bold: true, money: true }); tot.getCell(2).font = { bold: true, size: 12 }
       ws.addRow([])
@@ -259,7 +262,7 @@ export default function BangCong({ me }) {
             return [g, (
               <li key={e.id} style={{ flexWrap: 'wrap' }}>
                 <span><b>{e.full_name}</b><br /><span className="note">{KIEU[e.kieu]}{v > 0 && <span className="late"> · vắng {v}</span>}</span></span>
-                <span style={{ textAlign: 'right' }}><b>{Number(p.cong ?? 0).toLocaleString('vi-VN')}</b>/{Number(p.chuan ?? 0)} công<br /><span className="note">{p.luong != null ? vnd(p.luong) : 'chưa có mức lương'}</span></span>
+                <span style={{ textAlign: 'right' }}><b>{Number(p.cong ?? 0).toLocaleString('vi-VN')}</b>/{Number(p.chuan ?? 0)} công<br /><span className="note">{p.luong != null ? vnd(p.luong) : 'chưa có mức lương'}{Number(p.gio_lt) ? ` · làm thêm ${Number(p.gio_lt)}h` : ''}{p.phep_con != null ? ` · phép còn ${Number(p.phep_con)}` : ''}</span></span>
               </li>)]
           })}
         </ul>
@@ -267,17 +270,19 @@ export default function BangCong({ me }) {
       </div>
       <div className="panel scroll desk">
         <table>
-          <thead><tr><th>Nhân viên</th>{days.map(d => <th key={d} className="c">{d.slice(8)}<br /><span className="note">{weekday(d)}</span></th>)}<th className="n">Công</th><th className="n">Chuẩn</th><th className="n">Lương tạm tính</th></tr></thead>
+          <thead><tr><th>Nhân viên</th>{days.map(d => <th key={d} className="c">{d.slice(8)}<br /><span className="note">{weekday(d)}</span></th>)}<th className="n">Công</th><th className="n">Chuẩn</th><th className="n">Làm thêm</th><th className="n">Phép còn</th><th className="n">Lương tạm tính</th></tr></thead>
           <tbody>
             {data.emps.map(e => {
               const p = data.P[e.id] || {}
-              const head = e.department !== lastDept ? (lastDept = e.department, <tr className="grp" key={'g' + e.department}><td colSpan={n + 4}>{data.depts[e.department] || 'Chưa xếp bộ phận'}</td></tr>) : null
+              const head = e.department !== lastDept ? (lastDept = e.department, <tr className="grp" key={'g' + e.department}><td colSpan={n + 6}>{data.depts[e.department] || 'Chưa xếp bộ phận'}</td></tr>) : null
               return [head, (
                 <tr key={e.id}>
                   <td style={{ whiteSpace: 'nowrap' }}><b>{e.full_name}</b><br /><span className="note">{KIEU[e.kieu]}</span></td>
                   {days.map(d => { const s = sym(e, data.A[e.id + '|' + d], data.L[e.id + '|' + d]); return <td key={d} className={'c' + (s === 'V' ? ' late' : '')}>{s}</td> })}
                   <td className="n"><b>{Number(p.cong ?? 0).toFixed(2)}</b></td>
                   <td className="n">{Number(p.chuan ?? 0)}</td>
+                  <td className="n">{Number(p.gio_lt) ? <>{Number(p.gio_lt)} giờ<br /><span className="note">{vnd(p.tien_lt)}</span></> : ''}</td>
+                  <td className="n">{p.phep_con != null ? Number(p.phep_con) : ''}</td>
                   <td className="n">{p.luong != null ? vnd(p.luong) : <span className="note">chưa có mức lương</span>}</td>
                 </tr>)]
             })}
