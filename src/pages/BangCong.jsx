@@ -62,7 +62,7 @@ export default function BangCong({ me }) {
   async function exportXlsx() {
     const ExcelJS = (await import('exceljs')).default
     const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Bảng công ' + month.slice(5, 7) + '-' + month.slice(0, 4))
-    ws.addRow(['Mã NV', 'Họ tên', 'Chức vụ', 'Bộ phận', 'Kiểu công', ...days.map(d => d.slice(8)), 'Giờ làm', 'Phút trễ/sớm', 'Ngày công thực tế', 'Công chuẩn', 'Tổng thu nhập', 'Trực lễ', 'Giờ làm thêm', 'Tiền làm thêm', 'Phép năm còn', 'Lương tạm tính'])
+    ws.addRow(['Mã NV', 'Họ tên', 'Chức vụ', 'Bộ phận', 'Kiểu công', ...days.map(d => d.slice(8)), 'Giờ làm', 'Phút trễ/sớm', 'Ngày công thực tế', 'Công chuẩn', 'Tổng thu nhập', 'Đi làm lễ (+500k)', 'Giờ làm thêm', 'Tiền làm thêm', 'Phép năm còn', 'Lương tạm tính'])
     for (const e of data.emps) {
       const p = data.P[e.id] || {}; let mins = 0, late = 0
       const cells = days.map(d => { const a = data.A[e.id + '|' + d]; if (a) { mins += a.worked_min; late += a.late_min + a.early_min } return sym(e, a, data.L[e.id + '|' + d]) })
@@ -218,7 +218,7 @@ export default function BangCong({ me }) {
       ws.addRow([])
       r('Lương theo ngày công', Number(p.luong) - Number(p.truc_le) - Number(p.tien_lt || 0), { money: true })
       if (Number(p.tien_lt)) r(`Làm thêm giờ (${Number(p.gio_lt)} giờ)`, Number(p.tien_lt), { money: true })
-      if (Number(p.truc_le)) r('Tiền trực lễ', Number(p.truc_le), { money: true })
+      if (Number(p.truc_le)) r('Đi làm ngày lễ (+500.000 đ/ngày)', Number(p.truc_le), { money: true })
       const tot = r('LƯƠNG THỰC TẾ (TẠM TÍNH)', Number(p.luong), { bold: true, money: true }); tot.getCell(2).font = { bold: true, size: 12 }
       ws.addRow([])
       ws.addRow(['Chưa trừ bảo hiểm và thuế thu nhập cá nhân (kế toán tính riêng).']).font = { italic: true, size: 9 }
