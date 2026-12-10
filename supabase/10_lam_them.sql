@@ -1,6 +1,6 @@
 -- Làm thêm giờ (10/12/2026). Chỉ tính ngày có đơn tăng ca đã duyệt. Chạy được nhiều lần.
--- Hệ số (%) chỉnh trong app: ngày thường, ngày nghỉ hằng tuần, ngày lễ. Mặc định theo Bộ luật Lao động 2019 Điều 98.
-insert into cai_dat values ('lt_thuong', '150'), ('lt_nghi', '200'), ('lt_le', '300') on conflict do nothing;
+-- Hệ số (%) chỉnh trong app: ngày thường, ngày nghỉ hằng tuần, ngày lễ. Chị Ngân chọn 100% (10/12/2026).
+insert into cai_dat values ('lt_thuong', '100'), ('lt_nghi', '100'), ('lt_le', '100') on conflict (k) do update set v = excluded.v;
 
 -- Giờ làm thêm trong tháng của một người, và phần công đã lỡ tính vào công thường (để không trả 2 lần)
 create or replace function lam_them(emp uuid, m date,
@@ -45,8 +45,8 @@ begin
   select * into l from lam_them(emp, m);
   select coalesce(hours_per_day, 7.5) into hp from employees where id = emp;
   dg := tong / nullif(chuan, 0) / hp;
-  select coalesce(max(v) filter (where k = 'lt_thuong'), '150')::numeric, coalesce(max(v) filter (where k = 'lt_nghi'), '200')::numeric,
-         coalesce(max(v) filter (where k = 'lt_le'), '300')::numeric into k1, k2, k3 from cai_dat;
+  select coalesce(max(v) filter (where k = 'lt_thuong'), '100')::numeric, coalesce(max(v) filter (where k = 'lt_nghi'), '100')::numeric,
+         coalesce(max(v) filter (where k = 'lt_le'), '100')::numeric into k1, k2, k3 from cai_dat;
   return round(coalesce(dg, 0) * (l.gio_thuong * k1 + l.gio_nghi * k2 + l.gio_le * k3) / 100, 0);
 end $$;
 revoke execute on function tien_lam_them(uuid, date, numeric, numeric) from public, anon, authenticated;
