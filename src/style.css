@@ -287,3 +287,8 @@ ul.hist li.bam:active{background:var(--soft)}
 .noi-wrap{display:block;margin-top:2px}
 .noi{display:block;font-size:13px;color:var(--mute);white-space:normal;font-variant-numeric:normal}
 .noi a{color:var(--teal)}
+.ngoai-box{background:#fff;color:var(--ink);border-radius:14px;padding:14px;border:2px solid var(--amber)}
+.ngoai-box b{color:var(--amber)}
+.hero .ngoai-box .note{color:var(--mute)}
+.ngoai-tag{margin-top:6px;font-size:13px;line-height:1.4;background:var(--amber-soft);color:var(--amber);border-radius:8px;padding:6px 8px;white-space:normal}
+.ngoai-tag a{color:var(--teal)}

@@ -20,12 +20,16 @@ export default function Duyet({ me }) {
     const [emps, att, pun] = await Promise.all([
       sb.from('employees').select('id,code,full_name,title,main_site,kieu,deduct_late').eq('active', true).neq('id', me.id).neq('kieu', 'co_dinh'),
       sb.from('attendance_days').select('*').eq('work_date', day),
-      sb.from('punches').select('employee_id,kind,at,photo_path,distance_m,site')
+      sb.from('punches').select('employee_id,kind,at,photo_path,distance_m,site,lat,lng,ngoai_vung,ly_do_vi_tri')
         .gte('at', vnISO(addDays(day, -1), '20:00')).lte('at', vnISO(addDays(day, 2), '12:00')).order('at'),
     ])
+    // chưa chạy SQL 14 (chưa có cột ngoai_vung) thì lấy như cũ
+    let pun2 = pun
+    if (pun.error) pun2 = await sb.from('punches').select('employee_id,kind,at,photo_path,distance_m,site')
+      .gte('at', vnISO(addDays(day, -1), '20:00')).lte('at', vnISO(addDays(day, 2), '12:00')).order('at')
     if (emps.error) return setErr(emps.error.message)
     const byE = Object.fromEntries((att.data || []).map(a => [a.employee_id, a]))
-    const pByE = {}; for (const p of pun.data || []) (pByE[p.employee_id] ||= []).push(p)
+    const pByE = {}; for (const p of pun2.data || []) (pByE[p.employee_id] ||= []).push(p)
     const list = emps.data.filter(e => !site || e.main_site === site).map(e => ({ e, a: byE[e.id], p: pByE[e.id] || [] }))
       .filter(r => r.a || r.p.length)
     setRows(list)
@@ -62,8 +66,8 @@ export default function Duyet({ me }) {
     if (error) setErr(error.message); else { setEdit(null); load() }
   }
   const cho = rows.filter(r => r.a && r.a.status === 'cho_duyet' && !r.a.absent)
-  const pendingOut = cho.filter(r => r.a.out_at).map(r => r.e.id)
-  const pendingIn = cho.filter(r => !r.a.out_at && !r.a.duyet_vao_at).map(r => r.e.id)
+  const pendingOut = cho.filter(r => r.a.out_at && !r.a.ngoai_vung).map(r => r.e.id)
+  const pendingIn = cho.filter(r => !r.a.out_at && !r.a.duyet_vao_at && !r.a.ngoai_vung).map(r => r.e.id)
   const pending = [...pendingOut, ...pendingIn]
 
   return (
@@ -89,7 +93,8 @@ export default function Duyet({ me }) {
                   <td data-l="Ảnh" style={{ display: 'flex', gap: 4 }}>
                     {[pin, pout].filter(Boolean).map(x => <a key={x.photo_path} href={photos[x.photo_path]} target="_blank" rel="noreferrer"><img className="av" src={photos[x.photo_path]} alt={x.kind} /></a>)}
                   </td>
-                  <td data-l="Nhân viên"><b>{e.full_name}</b><br /><span className="note">{e.title}{a?.edit_reason ? ' · đã sửa: ' + a.edit_reason : ''}</span></td>
+                  <td data-l="Nhân viên"><b>{e.full_name}</b><br /><span className="note">{e.title}{a?.edit_reason ? ' · đã sửa: ' + a.edit_reason : ''}</span>
+                    {p.filter(x => x.ngoai_vung).map(x => <div key={x.at} className="ngoai-tag">⚠️ {x.kind === 'vao' ? 'Vào' : 'Ra'} ngoài vị trí, cách {Math.round(x.distance_m)} m. Lý do: {x.ly_do_vi_tri}{x.lat != null && <> · <a href={`https://maps.google.com/?q=${x.lat},${x.lng}`} target="_blank" rel="noreferrer">bản đồ</a></>}</div>)}</td>
                   <td data-l="Vào" className="t">{isEd ? <GioChon id="ei" value={edit.i} from="00:00" onChange={v => setEdit({ ...edit, i: v })} /> : a?.absent ? '—' : hhmm(a?.in_at || pin?.at)}</td>
                   <td data-l="Ra" className="t">{isEd ? <GioChon id="eo" value={edit.o} from="00:00" onChange={v => setEdit({ ...edit, o: v })} /> : a?.absent ? '—' : (a?.out_at ? hhmm(a.out_at) : '…')}</td>
                   <td data-l="Trễ/sớm" className={'n' + (a && e.deduct_late && a.late_min + a.early_min ? ' late' : '')}>{a ? a.late_min + a.early_min + '′' : ''}</td>

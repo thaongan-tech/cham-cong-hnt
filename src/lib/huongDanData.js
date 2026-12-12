@@ -24,6 +24,7 @@ export const QUAN_LY = [
   ['Xem hôm nay ai đi làm', 'Tổng quan', 'Ai đã vào ca, đi trễ, quá giờ chưa vào, nghỉ phép. Tự cập nhật mỗi phút'],
   ['Duyệt đơn nghỉ, đổi ca', 'Duyệt đơn', 'Xem lý do, file đính kèm, phép còn lại → Duyệt hoặc Từ chối'],
   ['Duyệt công hằng ngày', 'Duyệt công', 'Xem ảnh, giờ → Duyệt vào ca, Duyệt xuống ca, hoặc Duyệt tất cả'],
+  ['Duyệt lượt chấm ngoài vị trí', 'Duyệt công', 'Dòng có ô vàng ⚠️: xem lý do, khoảng cách, bấm bản đồ → Duyệt từng người (không nằm trong Duyệt tất cả)'],
   ['Sửa giờ khi quên chấm', 'Duyệt công', 'Bấm Sửa → chọn giờ đúng, chọn lý do → Lưu. App lưu tên người sửa'],
   ['Xếp ca tuần tới', 'Xếp ca', 'Bấm từng ô chọn ca, OFF hoặc Giờ khác → Lưu lịch → Gửi lịch tuần (hạn 12:00 Chủ nhật), trả lời câu kiểm tra rồi xác nhận'],
   ['Cân đối giờ làm', 'Xếp ca, Tổng quan', 'Ai lệch nhiều giờ so với cả nhóm, app tô cam và gợi ý chuyển ca'],
@@ -43,7 +44,7 @@ export const VAN_PHONG = [
 export const QUY_UOC = [
   ['Chấm công và giờ làm', [
     ['Cách chấm công', 'Chụp ảnh thấy rõ mặt và nơi làm việc phía sau. App tự lấy vị trí và giờ', 'Mọi người'],
-    ['Vị trí', 'Phải đứng trong bán kính 100 m quanh điểm làm việc (mọi điểm) và bật định vị. Màn hình Chấm công, Công của tôi hiện nơi chấm và khoảng cách mỗi lần vào, ra', 'Mọi người'],
+    ['Vị trí', 'Phải đứng trong bán kính 100 m quanh điểm làm việc (mọi điểm) và bật định vị. Ở ngoài 100 m thì phải chọn lý do, lượt đó quản lý duyệt tay, app không tự duyệt. Màn hình Chấm công, Công của tôi hiện nơi chấm và khoảng cách mỗi lần vào, ra', 'Mọi người'],
     ['Giờ chấm', 'Lấy theo giờ máy chủ. Ảnh chụp quá 3 phút không nhận', 'Mọi người'],
     ['Nơi chấm', 'Văn phòng: trụ sở 153/1B Nguyễn Thượng Hiền. Marketing, quản lý chuỗi: Ricca hoặc bất kỳ cửa hàng. OPS, depot: tại depot', 'Theo bộ phận'],
     ['Giờ hành chính', '8:00 đến 17:30, nghỉ trưa 11:30 đến 13:30. Nghỉ Chủ nhật và chiều Thứ Bảy', 'Văn phòng, kế toán, chứng từ, quản lý cửa hàng, marketing'],

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb } from '../supabase.js'
 import { hhmm, todayVN, addDays, dmy, weekday } from '../lib/time.js'
-import { NgayTag } from '../lib/ui.jsx'
+import { NgayTag, NutChon } from '../lib/ui.jsx'
+
+const LY_DO_VI_TRI = ['Đi giao hàng, công tác bên ngoài', 'Hỗ trợ ở điểm khác', 'Định vị điện thoại bị lệch', 'Quên chấm khi ở chỗ làm', 'Khác']
 import { useNoiCham, NoiCham } from '../lib/noiCham.jsx'
 
 // Thu nhỏ ảnh trước khi tải lên (cạnh dài 800 px, JPEG)
@@ -36,6 +38,7 @@ export default function ChamCong({ me }) {
   const [preview, setPreview] = useState(null)
   const cam = useRef()
   const today = todayVN()
+  const [ngoai, setNgoai] = useState(null)   // chấm ngoài bán kính: { path, pos, kind, thongBao, lyDo, ghiChu }
   const noi = useNoiCham(me, addDays(todayVN(), -7), todayVN())
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t) }, [])
@@ -81,6 +84,10 @@ export default function ChamCong({ me }) {
         employee_id: me.id, kind, site, lat: pos.latitude, lng: pos.longitude, accuracy_m: pos.accuracy,
         photo_path: path, device_info: navigator.userAgent.slice(0, 200),
       })
+      if (error && /NGOAI_VUNG/.test(error.message)) {
+        setMsg(''); setNgoai({ path, pos, kind, site, thongBao: error.message.split('|').pop(), lyDo: '', ghiChu: '' })
+        return
+      }
       if (error) { await sb.storage.from('punch-photos').remove([path]); throw error }
       setMsg(kind === 'vao' ? 'Đã vào ca. Ảnh và vị trí đã gửi quản lý.' : 'Đã ra ca. Hẹn gặp lại!')
       await load()
@@ -89,6 +96,22 @@ export default function ChamCong({ me }) {
       setErr(x.code === 1 ? 'Bạn chưa cho phép định vị. Vào cài đặt trình duyệt, bật vị trí cho trang này rồi thử lại.' : (x.message || String(x)))
     } finally { setBusy(false); e.target.value = '' }
   }
+
+  async function guiNgoaiVung() {
+    const n = ngoai
+    if (!n.lyDo) return setErr('Chọn lý do trước khi gửi.')
+    if (n.lyDo === 'Khác' && !n.ghiChu.trim()) return setErr('Ghi rõ lý do vào ô bên dưới.')
+    setBusy(true); setErr('')
+    const { error } = await sb.from('punches').insert({
+      employee_id: me.id, kind: n.kind, site: n.site, lat: n.pos.latitude, lng: n.pos.longitude, accuracy_m: n.pos.accuracy,
+      photo_path: n.path, device_info: navigator.userAgent.slice(0, 200), ly_do_vi_tri: n.lyDo + (n.ghiChu.trim() ? ': ' + n.ghiChu.trim() : ''),
+    })
+    setBusy(false)
+    if (error) return setErr(error.message)
+    setNgoai(null); setMsg((n.kind === 'vao' ? 'Đã vào ca' : 'Đã ra ca') + ' (ngoài vị trí). Quản lý sẽ xem lý do và duyệt.')
+    load()
+  }
+  async function huyNgoaiVung() { await sb.storage.from('punch-photos').remove([ngoai.path]); setNgoai(null); setPreview(null) }
 
   return (
     <div className="grid2">
@@ -109,9 +132,21 @@ export default function ChamCong({ me }) {
         </div>
         {preview && <img className="shot" src={preview} alt="Ảnh vừa chấm" />}
         <input ref={cam} type="file" accept="image/*" capture="user" hidden onChange={onPhoto} />
-        <button className={'big' + (inShift ? ' out' : '')} disabled={busy} onClick={() => cam.current.click()}>
+        <button className={'big' + (inShift ? ' out' : '')} disabled={busy || !!ngoai} onClick={() => cam.current.click()}>
           <span aria-hidden="true">{busy ? '⏳' : '📷'}</span>{busy ? 'Đang xử lý…' : inShift ? 'Chụp ảnh và ra ca' : 'Chụp ảnh và vào ca'}
         </button>
+        {ngoai && (
+          <div className="ngoai-box">
+            <b>⚠️ Bạn đang ở ngoài vị trí chấm công</b>
+            <p style={{ margin: '4px 0 10px' }}>{ngoai.thongBao}. Muốn chấm công ở đây, chọn lý do để gửi quản lý duyệt.</p>
+            <NutChon value={ngoai.lyDo} onChange={v => setNgoai({ ...ngoai, lyDo: v })} options={LY_DO_VI_TRI.map(x => [x, x])} />
+            <input placeholder={ngoai.lyDo === 'Khác' ? 'Ghi rõ lý do (bắt buộc)' : 'Ghi thêm (không bắt buộc)'} value={ngoai.ghiChu} onChange={e => setNgoai({ ...ngoai, ghiChu: e.target.value })} style={{ width: '100%', marginTop: 10 }} />
+            <div className="row" style={{ margin: '10px 0 0' }}>
+              <button className="btn pri" disabled={busy} onClick={guiNgoaiVung}>Gửi chấm công kèm lý do</button>
+              <button className="btn" disabled={busy} onClick={huyNgoaiVung}>Huỷ, đến đúng chỗ rồi chấm lại</button>
+            </div>
+          </div>
+        )}
         {msg && <p className="note" style={{ margin: 0 }}>{msg}</p>}
         {err && <p className="err" style={{ margin: 0, background: '#fff' }}>{err}</p>}
         <p className="note" style={{ margin: 0 }}>Ảnh cần thấy rõ khuôn mặt và nơi làm việc phía sau. Giờ chấm lấy theo máy chủ.</p>
