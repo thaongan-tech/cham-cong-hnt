@@ -166,7 +166,7 @@ export default function ChamCong({ me }) {
         {(
           viTri?.loi ? <div className="vt vt-loi">📡 {viTri.loi}</div>
           : viTri?.lat == null ? <div className="vt vt-cho">📡 Đang lấy vị trí…</div>
-          : cach == null ? null
+          : cach == null ? <div className="vt vt-cho">📍 Điểm này chưa có toạ độ nên app chưa kiểm tra được vị trí. Báo kế toán thêm toạ độ.</div>
           : trongVung ? <div className="vt vt-ok">✅ Đúng vị trí · cách {diem.name} {m2(cach)}</div>
           : <div className="vt vt-sai" role="alert"><b>🚨 SAI VỊ TRÍ</b><span>Bạn đang cách {diem.name} {m2(cach)}, cho phép {diem.radius_m || 100} m. Hãy đến đúng chỗ làm. Nếu vẫn chấm ở đây, app sẽ bắt ghi lý do và quản lý phải duyệt.</span></div>
         )}

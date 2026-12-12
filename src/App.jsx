@@ -86,6 +86,7 @@ export default function App() {
         )
       })}
       <button className="side-out" onClick={() => sb.auth.signOut()}><span className="ic" aria-hidden="true">🚪</span>Đăng xuất</button>
+      <div className="note" style={{ padding: '6px 12px', fontSize: 12 }}>Bản {__BAN__}</div>
     </nav>
   )
   return (
