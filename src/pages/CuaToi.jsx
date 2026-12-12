@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import { hhmm, todayVN, addDays, dmy, weekday, monthStart, daysInMonth, vnISO } from '../lib/time.js'
 import NhacChamCong from '../NhacChamCong.jsx'
+import { useNoiCham, NoiCham } from '../lib/noiCham.jsx'
 import { GioChon, NutChon, ChonFile, taiFile, moFile, LY_DO_NGHI, LY_DO_CA, NgayTag } from '../lib/ui.jsx'
 
 const LOAI = { phep_co_luong: 'Nghỉ phép cả ngày', nua_ngay_co_luong: 'Nghỉ phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
@@ -13,6 +14,7 @@ export default function CuaToi({ me }) {
   const today = todayVN()
   const [month, setMonth] = useState(monthStart(today))
   const [days, setDays] = useState([])
+  const noi = useNoiCham(me, month, addDays(month, daysInMonth(month)))
   const [sum, setSum] = useState(null)
   const [leaves, setLeaves] = useState([])
   const [reqs, setReqs] = useState([])
@@ -180,6 +182,7 @@ export default function CuaToi({ me }) {
               <span className="t" style={{ flex: 1 }}>
                 {d.absent ? <span className="late">Vắng</span> : <>{hhmm(d.in_at)}–{d.out_at ? hhmm(d.out_at) : '…'} · {Number(d.cong)} công</>}
                 {(d.late_min + d.early_min) > 0 && <span className={me.deduct_late ? 'late' : ''}> · {d.late_min + d.early_min}′</span>}
+                {(() => { const n = noi(d); return <NoiCham v={n.vao} ra={n.ra} ten={n.ten} /> })()}
                 </span>
               <Chip s={d.status} />
             </li>

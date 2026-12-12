@@ -283,3 +283,7 @@ ul.hist li.bam:active{background:var(--soft)}
 .hd-wrap .hd-buoc li{padding:10px 14px;border-left:3px solid var(--claret);background:var(--bg);border-radius:0 10px 10px 0;margin-left:4px}
 .hd-wrap .hd-buoc{padding-left:20px}
 @media(max-width:600px){.hd-wrap table{border:0;border-radius:0}.hd-wrap tbody tr:nth-child(even) td{background:none}.hd-wrap td{padding:5px 0 5px 7.2em}.hd-wrap .stack td::before{font-family:"Be Vietnam Pro",system-ui,sans-serif}}
+/* Nơi chấm công dưới giờ vào/ra */
+.noi-wrap{display:block;margin-top:2px}
+.noi{display:block;font-size:13px;color:var(--mute);white-space:normal;font-variant-numeric:normal}
+.noi a{color:var(--teal)}

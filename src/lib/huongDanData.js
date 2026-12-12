@@ -43,7 +43,7 @@ export const VAN_PHONG = [
 export const QUY_UOC = [
   ['Chấm công và giờ làm', [
     ['Cách chấm công', 'Chụp ảnh thấy rõ mặt và nơi làm việc phía sau. App tự lấy vị trí và giờ', 'Mọi người'],
-    ['Vị trí', 'Phải đứng trong bán kính điểm làm việc (thường 100 m, Phú Nhuận 200 m) và bật định vị', 'Mọi người'],
+    ['Vị trí', 'Phải đứng trong bán kính 100 m quanh điểm làm việc (mọi điểm) và bật định vị. Màn hình Chấm công, Công của tôi hiện nơi chấm và khoảng cách mỗi lần vào, ra', 'Mọi người'],
     ['Giờ chấm', 'Lấy theo giờ máy chủ. Ảnh chụp quá 3 phút không nhận', 'Mọi người'],
     ['Nơi chấm', 'Văn phòng: trụ sở 153/1B Nguyễn Thượng Hiền. Marketing, quản lý chuỗi: Ricca hoặc bất kỳ cửa hàng. OPS, depot: tại depot', 'Theo bộ phận'],
     ['Giờ hành chính', '8:00 đến 17:30, nghỉ trưa 11:30 đến 13:30. Nghỉ Chủ nhật và chiều Thứ Bảy', 'Văn phòng, kế toán, chứng từ, quản lý cửa hàng, marketing'],
