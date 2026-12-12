@@ -292,3 +292,12 @@ ul.hist li.bam:active{background:var(--soft)}
 .hero .ngoai-box .note{color:var(--mute)}
 .ngoai-tag{margin-top:6px;font-size:13px;line-height:1.4;background:var(--amber-soft);color:var(--amber);border-radius:8px;padding:6px 8px;white-space:normal}
 .ngoai-tag a{color:var(--teal)}
+/* Báo vị trí ngay trên màn hình chấm công */
+.vt{border-radius:14px;padding:10px 14px;font-weight:600;font-size:15px;line-height:1.4}
+.vt-ok{background:rgb(255 255 255/.16);color:#fff;border:1px solid rgb(255 255 255/.35)}
+.vt-cho,.vt-loi{background:rgb(255 255 255/.12);color:rgb(255 255 255/.9)}
+.vt-sai{display:flex;flex-direction:column;gap:4px;background:#d92d20;color:#fff;border:2px solid #fff;animation:nhay 1.2s ease-in-out infinite;box-shadow:0 0 0 4px rgb(217 45 32/.35)}
+.vt-sai b{font-size:20px;letter-spacing:.02em}
+.vt-sai span{font-weight:500}
+@keyframes nhay{50%{box-shadow:0 0 0 10px rgb(217 45 32/0)}}
+@media (prefers-reduced-motion:reduce){.vt-sai{animation:none}}

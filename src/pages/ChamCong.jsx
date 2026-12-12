@@ -6,13 +6,26 @@ import { NgayTag, NutChon } from '../lib/ui.jsx'
 const LY_DO_VI_TRI = ['Đi giao hàng, công tác bên ngoài', 'Hỗ trợ ở điểm khác', 'Định vị điện thoại bị lệch', 'Quên chấm khi ở chỗ làm', 'Khác']
 import { useNoiCham, NoiCham } from '../lib/noiCham.jsx'
 
-// Thu nhỏ ảnh trước khi tải lên (cạnh dài 800 px, JPEG)
-async function shrink(file) {
+// Khoảng cách giữa 2 toạ độ (mét)
+function kc(a, b, c, d) {
+  const r = x => x * Math.PI / 180
+  return 6371000 * 2 * Math.asin(Math.sqrt(Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2))
+}
+const m2 = (m) => m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m) + ' m'
+
+// Thu nhỏ ảnh (cạnh dài 800 px, JPEG) và in thông tin định vị lên ảnh
+async function shrink(file, dong = [], sai = false) {
   const img = await createImageBitmap(file)
   const k = Math.min(1, 800 / Math.max(img.width, img.height))
   const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.7))
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height)
+  if (dong.length) {
+    const fs = Math.max(14, Math.round(c.width / 30)), lh = fs * 1.35, h = lh * dong.length + fs * 0.8
+    g.fillStyle = sai ? 'rgba(170,20,20,.78)' : 'rgba(20,14,60,.72)'; g.fillRect(0, c.height - h, c.width, h)
+    g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui, sans-serif`; g.textBaseline = 'top'
+    dong.forEach((t, i) => g.fillText(t, fs * 0.6, c.height - h + fs * 0.4 + i * lh, c.width - fs * 1.2))
+  }
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.72))
 }
 // Lấy vị trí sẵn ngay khi mở trang, để lúc bấm chấm công không phải chờ lâu
 let warm = null
@@ -38,6 +51,7 @@ export default function ChamCong({ me }) {
   const [preview, setPreview] = useState(null)
   const cam = useRef()
   const today = todayVN()
+  const [viTri, setViTri] = useState(null)   // vị trí hiện tại: { lat, lng, acc } hoặc { loi }
   const [ngoai, setNgoai] = useState(null)   // chấm ngoài bán kính: { path, pos, kind, thongBao, lyDo, ghiChu }
   const noi = useNoiCham(me, addDays(todayVN(), -7), todayVN())
 
@@ -59,6 +73,18 @@ export default function ChamCong({ me }) {
     if (s.data?.site) setSite(s.data.site)
   }
   useEffect(() => { load(); warmUp() }, [])
+  // Theo dõi vị trí liên tục để báo ngay đúng/sai chỗ trước khi chụp
+  useEffect(() => {
+    if (!navigator.geolocation) return setViTri({ loi: 'Điện thoại không hỗ trợ định vị' })
+    const id = navigator.geolocation.watchPosition(
+      p => { warm = { c: p.coords, t: Date.now() }; setViTri({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }) },
+      e => setViTri({ loi: e.code === 1 ? 'Bạn chưa cho phép định vị. Vào cài đặt, bật vị trí cho trang này.' : 'Chưa lấy được vị trí, hãy bật định vị (GPS).' }),
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 })
+    return () => navigator.geolocation.clearWatch(id)
+  }, [])
+  const diem = sites.find(x => x.code === site)
+  const cach = viTri?.lat != null && diem?.lat != null ? kc(viTri.lat, viTri.lng, diem.lat, diem.lng) : null
+  const trongVung = cach == null ? null : cach <= (diem.radius_m || 100) + Math.min(viTri.acc || 0, 100)
 
   // Đang trong ca nếu lượt gần nhất là "vào" trong vòng 50 giờ
   const inShift = last && last.kind === 'vao' && (Date.now() - new Date(last.at)) < 50 * 3600e3
@@ -75,7 +101,13 @@ export default function ChamCong({ me }) {
     try {
       const pos = await locate()
       setMsg('Đang gửi ảnh…')
-      const blob = await shrink(f)
+      const d0 = diem?.lat != null ? kc(pos.latitude, pos.longitude, diem.lat, diem.lng) : null
+      const sai = d0 != null && d0 > (diem.radius_m || 100) + Math.min(pos.accuracy || 0, 100)
+      const blob = await shrink(f, [
+        `${me.full_name} · ${kind === 'vao' ? 'VÀO CA' : 'RA CA'} · ${new Date().toLocaleString('vi-VN', { hour12: false })}`,
+        `${diem?.name || site}${d0 != null ? ' · cách ' + m2(d0) : ''}${sai ? ' · NGOÀI VỊ TRÍ' : ''}`,
+        `Toạ độ ${pos.latitude.toFixed(5)}, ${pos.longitude.toFixed(5)} (sai số ±${Math.round(pos.accuracy || 0)} m)`,
+      ], sai)
       setPreview(URL.createObjectURL(blob))
       const path = `${me.id}/${today}/${Date.now()}-${kind}.jpg`
       const up = await sb.storage.from('punch-photos').upload(path, blob, { contentType: 'image/jpeg' })
@@ -131,6 +163,13 @@ export default function ChamCong({ me }) {
           {inShift && <div><span className="chip ok">Đang trong ca từ {hhmm(last.at)}</span></div>}
         </div>
         {preview && <img className="shot" src={preview} alt="Ảnh vừa chấm" />}
+        {(
+          viTri?.loi ? <div className="vt vt-loi">📡 {viTri.loi}</div>
+          : viTri?.lat == null ? <div className="vt vt-cho">📡 Đang lấy vị trí…</div>
+          : cach == null ? null
+          : trongVung ? <div className="vt vt-ok">✅ Đúng vị trí · cách {diem.name} {m2(cach)}</div>
+          : <div className="vt vt-sai" role="alert"><b>🚨 SAI VỊ TRÍ</b><span>Bạn đang cách {diem.name} {m2(cach)}, cho phép {diem.radius_m || 100} m. Hãy đến đúng chỗ làm. Nếu vẫn chấm ở đây, app sẽ bắt ghi lý do và quản lý phải duyệt.</span></div>
+        )}
         <input ref={cam} type="file" accept="image/*" capture="user" hidden onChange={onPhoto} />
         <button className={'big' + (inShift ? ' out' : '')} disabled={busy || !!ngoai} onClick={() => cam.current.click()}>
           <span aria-hidden="true">{busy ? '⏳' : '📷'}</span>{busy ? 'Đang xử lý…' : inShift ? 'Chụp ảnh và ra ca' : 'Chụp ảnh và vào ca'}
