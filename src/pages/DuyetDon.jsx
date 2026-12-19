@@ -9,6 +9,8 @@ const LOAI = { phep_co_luong: 'Nghỉ phép cả ngày', nua_ngay_co_luong: 'Ngh
 export default function DuyetDon({ me }) {
   const [leaves, setLeaves] = useState([])
   const [reqs, setReqs] = useState([])
+  const [trips, setTrips] = useState([])
+  const [tripsXong, setTripsXong] = useState([])
   const [names, setNames] = useState({})
   const [left, setLeft] = useState({})
   const [daXuLy, setDaXuLy] = useState([])
@@ -17,15 +19,17 @@ export default function DuyetDon({ me }) {
   async function load() {
     setErr('')
     const tu = addDays(todayVN(), -30)
-    const [l, r, e, dl, dr] = await Promise.all([
+    const [l, r, e, dl, dr, ct, ctx] = await Promise.all([
       sb.from('leaves').select('*').eq('status', 'cho_duyet').neq('employee_id', me.id).order('day'),
       sb.from('shift_requests').select('*').eq('status', 'cho_duyet').neq('employee_id', me.id).order('work_date'),
       sb.from('employees').select('id,full_name,main_site'),
       sb.from('leaves').select('*').neq('status', 'cho_duyet').gte('day', tu).order('day', { ascending: false }).limit(300),
       sb.from('shift_requests').select('*').neq('status', 'cho_duyet').gte('work_date', tu).order('work_date', { ascending: false }).limit(100),
+      sb.from('cong_tac').select('*').eq('status', 'cho_duyet').neq('employee_id', me.id).order('tu'),
+      sb.from('cong_tac').select('*').neq('status', 'cho_duyet').gte('den', tu).order('tu', { ascending: false }).limit(100),
     ])
     if (l.error) return setErr(l.error.message)
-    setLeaves(l.data || []); setReqs(r.data || [])
+    setLeaves(l.data || []); setReqs(r.data || []); setTrips(ct.data || []); setTripsXong(ctx.data || [])
     setNames(Object.fromEntries((e.data || []).map(x => [x.id, x])))
     // Đơn đã xử lý: gom ngày nghỉ liền nhau của cùng người, cùng loại, cùng trạng thái
     const gs = []
@@ -46,6 +50,12 @@ export default function DuyetDon({ me }) {
   async function leave(ids, ok) {
     setBusy(true)
     const { error } = await sb.from('leaves').update({ status: ok ? 'da_duyet' : 'tu_choi', approved_by: me.id }).in('id', ids)
+    setBusy(false); if (error) setErr(error.message); else load()
+  }
+  async function trip(id, hd) {
+    if (hd === 'huy' && !window.confirm('Huỷ lịch công tác này? Những ngày chưa chấm công sẽ không còn được tính công.')) return
+    setBusy(true)
+    const { error } = await sb.rpc('duyet_cong_tac', { cid: id, hanh_dong: hd })
     setBusy(false); if (error) setErr(error.message); else load()
   }
   async function shift(id, ok) {
@@ -85,6 +95,24 @@ export default function DuyetDon({ me }) {
         </ul>
       </div>
       <div className="panel">
+        <h2>🧳 Lịch công tác chờ duyệt ({trips.length})</h2>
+        {trips.length === 0 && <p className="note">Không có lịch nào.</p>}
+        <ul className="hist">
+          {trips.map(t => (
+            <li key={t.id} className="req">
+              <span><b>{nm(t.employee_id)}</b><br />Đi <b>{t.noi_den}</b>: {weekday(t.tu)} {dmy(t.tu)}{t.den !== t.tu && <> đến {weekday(t.den)} {dmy(t.den)} ({(new Date(t.den) - new Date(t.tu)) / 864e5 + 1} ngày)</>}
+                {t.ly_do && <><br /><span className="note">Lý do: {[t.ly_do, t.note].filter(Boolean).join(': ')}</span></>}
+                {t.dinh_kem && <><br /><button className="btn sm" onClick={() => moFile(t.dinh_kem)}>📎 Xem file đính kèm</button></>}</span>
+              <span className="acts">
+                <button className="btn pri" disabled={busy} onClick={() => trip(t.id, 'duyet')}>Duyệt</button>
+                <button className="btn" disabled={busy} onClick={() => trip(t.id, 'tu_choi')}>Từ chối</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="note">Duyệt xong, những ngày đi công tác (ngày có ca) được tính đủ công, người đó không cần chấm công và không bị nhắc.</p>
+      </div>
+      <div className="panel">
         <h2>Đổi ca, tăng ca chờ duyệt ({reqs.length})</h2>
         {reqs.length === 0 && <p className="note">Không có yêu cầu nào.</p>}
         <ul className="hist">
@@ -104,8 +132,18 @@ export default function DuyetDon({ me }) {
       </div>
       <div className="panel">
         <h2>Đơn đã duyệt, từ chối (30 ngày gần đây và sắp tới)</h2>
-        {daXuLy.length === 0 && <p className="note">Chưa có đơn nào.</p>}
+        {daXuLy.length === 0 && tripsXong.length === 0 && <p className="note">Chưa có đơn nào.</p>}
         <ul className="hist">
+          {tripsXong.map(t => (
+            <li key={'t' + t.id} style={{ flexWrap: 'wrap' }}>
+              <span><b>{nm(t.employee_id)}</b><br />🧳 Công tác {t.noi_den}: {weekday(t.tu)} {dmy(t.tu)}{t.den !== t.tu && <> đến {weekday(t.den)} {dmy(t.den)}</>}
+                {t.note && <><br /><span className="note">{t.note}</span></>}</span>
+              <span className="acts">
+                <span className={'chip ' + (t.status === 'da_duyet' ? 'ok' : 'bad')}>{t.status === 'da_duyet' ? 'Đã duyệt' : 'Từ chối / huỷ'}</span>
+                {t.status === 'da_duyet' && t.employee_id !== me.id && <button className="btn sm" disabled={busy} onClick={() => trip(t.id, 'huy')}>Huỷ công tác</button>}
+              </span>
+            </li>
+          ))}
           {daXuLy.map(g => (
             <li key={g.id} style={{ flexWrap: 'wrap' }}>
               <span><b>{nm(g.emp)}</b><br />

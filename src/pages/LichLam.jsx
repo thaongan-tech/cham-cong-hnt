@@ -13,6 +13,7 @@ export default function LichLam({ me }) {
   const [sites, setSites] = useState({})
   const [err, setErr] = useState('')
   const [nghi, setNghi] = useState({})
+  const [trips, setTrips] = useState([])
   const to = addDays(from, 13)
 
   useEffect(() => { sb.from('sites').select('code,name').then(({ data }) => setSites(Object.fromEntries((data || []).map(s => [s.code, s.name])))) }, [])
@@ -21,6 +22,8 @@ export default function LichLam({ me }) {
     sb.rpc('lich_cua_toi', { d1: from, d2: to }).then(({ data, error }) => { if (error) setErr(error.message); else setRows(data || []) })
     sb.from('leaves').select('day,loai,status,buoi').eq('employee_id', me.id).gte('day', from).lte('day', to).neq('status', 'tu_choi')
       .then(({ data }) => setNghi(Object.fromEntries((data || []).map(l => [l.day, l]))))
+    sb.from('cong_tac').select('tu,den,noi_den,status').eq('employee_id', me.id).lte('tu', to).gte('den', from).neq('status', 'tu_choi')
+      .then(({ data }) => setTrips(data || []))
   }, [from])
 
   return (
@@ -40,6 +43,7 @@ export default function LichLam({ me }) {
           <li key={r.day} className={r.day === today ? 'hn-row' : ''}>
             <NgayTag day={r.day} today={today} />
             <span style={{ textAlign: 'right', flex: 1 }}>
+              {(() => { const t = trips.find(x => x.tu <= r.day && r.day <= x.den); return t && <><span className={'chip ' + (t.status === 'da_duyet' ? 'ct' : 'wait')}>🧳 Công tác {t.noi_den} · {t.status === 'da_duyet' ? 'không cần chấm công' : 'chờ duyệt'}</span><br /></> })()}
               {nghi[r.day] && <><span className={nghi[r.day].status === 'da_duyet' ? 'chip ok' : 'chip wait'}>
                 {NGHI[nghi[r.day].loai]}{nghi[r.day].buoi ? (nghi[r.day].buoi === 'sang' ? ' sáng' : ' chiều') : ''} · {nghi[r.day].status === 'da_duyet' ? 'đã duyệt' : 'chờ duyệt'}</span><br /></>}
               {r.off

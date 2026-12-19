@@ -13,6 +13,7 @@ export const NHAN_VIEN = [
   ['Xem công', 'Công của tôi', 'Ô trên cùng: công tháng, công chuẩn, phép năm còn lại. Bên dưới: giờ vào, giờ ra từng ngày'],
   ['Xin nghỉ phép', 'Công của tôi', 'Bấm Xin nghỉ phép → chọn cả ngày hay nửa ngày, ngày nghỉ, loại phép, lý do → chụp giấy tờ nếu có → Gửi đơn'],
   ['Xin đổi ca, tăng ca', 'Công của tôi', 'Bấm Xin đổi ca / tăng ca → chọn ngày, ca hoặc giờ, lý do → Gửi yêu cầu'],
+  ['Báo lịch công tác', 'Công của tôi', 'Bấm Báo lịch công tác → chọn ngày đi, ngày về, nơi đến, lý do → Gửi. Được duyệt rồi thì những ngày đó không cần chấm công mà vẫn đủ công'],
   ['Huỷ đơn', 'Công của tôi', 'Phần Đơn của tôi, đơn còn Chờ duyệt → bấm Huỷ'],
   ['Xem lịch làm', 'Lịch làm', 'Lịch 2 tuần: giờ ca, nơi làm, ngày nghỉ, ngày lễ'],
   ['Xem ngày lễ', 'Ngày lễ', 'Các ngày lễ trong năm. Ai được phân trực thấy chữ Bạn trực ngày này'],
@@ -22,7 +23,7 @@ export const NHAN_VIEN = [
 
 export const QUAN_LY = [
   ['Xem hôm nay ai đi làm', 'Tổng quan', 'Ai đã vào ca, đi trễ, quá giờ chưa vào, nghỉ phép. Tự cập nhật mỗi phút'],
-  ['Duyệt đơn nghỉ, đổi ca', 'Duyệt đơn', 'Xem lý do, file đính kèm, phép còn lại → Duyệt hoặc Từ chối'],
+  ['Duyệt đơn nghỉ, đổi ca, công tác', 'Duyệt đơn', 'Xem lý do, file đính kèm, phép còn lại → Duyệt hoặc Từ chối. Lịch công tác đã duyệt mà bị hoãn thì bấm Huỷ công tác'],
   ['Duyệt công hằng ngày', 'Duyệt công', 'Xem ảnh, giờ → Duyệt vào ca, Duyệt xuống ca, hoặc Duyệt tất cả'],
   ['Duyệt lượt chấm ngoài vị trí', 'Duyệt công', 'Dòng có ô vàng ⚠️: xem lý do, khoảng cách, bấm bản đồ → Duyệt từng người (không nằm trong Duyệt tất cả)'],
   ['Sửa giờ khi quên chấm', 'Duyệt công', 'Bấm Sửa → chọn giờ đúng, chọn lý do → Lưu. App lưu tên người sửa'],
@@ -64,6 +65,7 @@ export const QUY_UOC = [
   ['Nghỉ phép, làm thêm giờ, ngày lễ', [
     ['Phép năm', '12 ngày mỗi năm, không cộng thêm theo thâm niên. Vào làm giữa năm tính theo số tháng còn lại', 'Mọi người'],
     ['Xin nghỉ', 'Cả ngày hoặc nửa ngày, trừ phép năm hoặc không lương. Đơn được duyệt mới tính', 'Mọi người'],
+    ['Đi công tác', 'Báo lịch công tác trước khi đi, người duyệt đơn phép duyệt. Ngày công tác không cần chấm công, vẫn tính đủ công như đi làm, không trừ phép năm. Trên bảng công ghi CT', 'Mọi người'],
     ['Làm thêm giờ', 'Chỉ tính ngày có đơn tăng ca đã được duyệt. Trả 100% tiền một giờ mọi ngày', 'Người chấm công'],
     ['Ngày lễ nhà nước', 'Nghỉ vẫn hưởng lương', 'Mọi người'],
     ['Đi làm ngày lễ', 'Lương ngày lễ (1 công) cộng thêm 500.000 đ mỗi ngày. Tính khi Giám đốc duyệt trực lễ, hoặc có chấm công thật ngày lễ', 'Người đi làm ngày lễ'],

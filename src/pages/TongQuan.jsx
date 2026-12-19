@@ -55,7 +55,7 @@ function GioThang() {
   )
 }
 
-const NGHI = { phep_co_luong: 'Nghỉ phép', nua_ngay_co_luong: 'Phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
+const NGHI = { phep_co_luong: 'Nghỉ phép', nua_ngay_co_luong: 'Phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương', cong_tac: '🧳 Công tác' }
 
 // Tổng quan một ngày: ai đã vào ca, ai trễ, ai chưa vào, ai nghỉ; số đơn đang chờ duyệt
 export default function TongQuan({ me }) {
@@ -67,14 +67,15 @@ export default function TongQuan({ me }) {
 
   async function load() {
     setErr('')
-    const [t, l, r, a] = await Promise.all([
+    const [t, l, r, a, c] = await Promise.all([
       sb.rpc('tong_quan', { d: day }),
       sb.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
       sb.from('shift_requests').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
       sb.from('attendance_days').select('employee_id', { count: 'exact', head: true }).eq('status', 'cho_duyet').eq('absent', false).neq('employee_id', me.id).eq('work_date', day),
+      sb.from('cong_tac').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
     ])
     if (t.error) return setErr(t.error.message)
-    setRows(t.data || []); setCho({ don: l.count || 0, ca: r.count || 0, cong: a.count || 0 })
+    setRows(t.data || []); setCho({ don: (l.count || 0) + (c.count || 0), ca: r.count || 0, cong: a.count || 0 })
   }
   useEffect(() => { load(); if (day !== today) return; const id = setInterval(load, 60_000); return () => clearInterval(id) }, [day])
 
@@ -108,7 +109,7 @@ export default function TongQuan({ me }) {
         <div className="kpi"><b>{vao.length}/{coLich.length - nghi.length}</b><span>đã vào ca / cần đi làm</span></div>
         <div className="kpi"><b className={tre.length ? 'late' : ''}>{tre.length}</b><span>đi trễ</span></div>
         <div className="kpi"><b className={chua.length ? 'late' : ''}>{chua.length}</b><span>{day === today ? 'quá giờ chưa vào' : 'vắng'}</span></div>
-        <div className="kpi"><b>{nghi.length}</b><span>nghỉ phép</span></div>
+        <div className="kpi"><b>{nghi.length}</b><span>nghỉ phép, công tác</span></div>
       </div>
       {(cho.don + cho.ca + cho.cong) > 0 && (
         <div className="panel row" style={{ margin: 0, justifyContent: 'space-between' }}>
@@ -123,7 +124,7 @@ export default function TongQuan({ me }) {
       <List title="Đi trễ" items={tre} cls="late" right={r => `vào ${hhmm(r.in_at)} · trễ ${r.late_min}′`} />
       {day === today && <List title="Đang làm" items={dangLam} right={r => 'vào ' + hhmm(r.in_at)} />}
       {day === today && sap.length > 0 && <List title="Chưa tới giờ vào ca" items={sap} right={r => 'ca ' + hhmm(r.s)} />}
-      <List title="Nghỉ phép" items={nghi} right={r => NGHI[r.nghi] || r.nghi} />
+      <List title="Nghỉ phép, công tác" items={nghi} right={r => NGHI[r.nghi] || r.nghi} />
       {['ke_toan', 'giam_doc'].includes(me.role) && <LichTuanGui />}
       <GioThang />
     </div>

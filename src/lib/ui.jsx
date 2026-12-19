@@ -60,6 +60,8 @@ export async function moFile(path) {
 
 export const LY_DO_NGHI = ['Ốm, khám bệnh', 'Việc gia đình', 'Cưới, tang', 'Con ốm', 'Việc riêng', 'Khác']
 export const LY_DO_CA = ['Bận việc riêng', 'Đổi ca với đồng nghiệp', 'Cửa hàng đông khách', 'Quản lý yêu cầu', 'Khác']
+export const LY_DO_CONG_TAC = ['Gặp khách hàng', 'Làm việc với cảng, hãng tàu', 'Hỗ trợ chi nhánh, cửa hàng', 'Học, hội thảo', 'Khác']
+export const NOI_CONG_TAC = ['Hà Nội', 'Hải Phòng', 'Đà Nẵng', 'Bình Dương', 'Đồng Nai', 'Vũng Tàu', 'Cần Thơ', 'Nước ngoài']
 export const LY_DO_SUA = ['Quên chấm công', 'Điện thoại hỏng, hết pin', 'Đi công tác, làm bên ngoài', 'Lỗi định vị, lỗi app', 'Quản lý cho về sớm']
 
 // Ô ngày nhỏ: thứ ở trên, ngày/tháng ở dưới (dùng trong các danh sách theo ngày)

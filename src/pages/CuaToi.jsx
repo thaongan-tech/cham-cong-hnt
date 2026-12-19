@@ -3,7 +3,7 @@ import { sb } from '../supabase.js'
 import { hhmm, todayVN, addDays, dmy, weekday, monthStart, daysInMonth, vnISO } from '../lib/time.js'
 import NhacChamCong from '../NhacChamCong.jsx'
 import { useNoiCham, NoiCham } from '../lib/noiCham.jsx'
-import { GioChon, NutChon, ChonFile, taiFile, moFile, LY_DO_NGHI, LY_DO_CA, NgayTag } from '../lib/ui.jsx'
+import { GioChon, NutChon, ChonFile, taiFile, moFile, LY_DO_NGHI, LY_DO_CA, LY_DO_CONG_TAC, NOI_CONG_TAC, NgayTag } from '../lib/ui.jsx'
 
 const LOAI = { phep_co_luong: 'Nghỉ phép cả ngày', nua_ngay_co_luong: 'Nghỉ phép nửa ngày', khong_luong: 'Nghỉ không lương', nua_ngay_khong_luong: 'Nửa ngày không lương' }
 const TT = { cho_duyet: ['Chờ duyệt', 'wait'], da_duyet: ['Đã duyệt', 'ok'], tu_choi: ['Từ chối', 'bad'] }
@@ -18,6 +18,7 @@ export default function CuaToi({ me }) {
   const [sum, setSum] = useState(null)
   const [leaves, setLeaves] = useState([])
   const [reqs, setReqs] = useState([])
+  const [trips, setTrips] = useState([])
   const [form, setForm] = useState(null)
   const [tpl, setTpl] = useState([])
   useEffect(() => { sb.from('shift_templates').select('*').order('start_time').then(({ data }) => setTpl(data || [])) }, [])
@@ -27,15 +28,16 @@ export default function CuaToi({ me }) {
 
   async function load() {
     setErr('')
-    const [a, c, ch, p, l, r] = await Promise.all([
+    const [a, c, ch, p, l, r, t] = await Promise.all([
       sb.from('attendance_days').select('*').eq('employee_id', me.id).gte('work_date', month).lte('work_date', last).order('work_date', { ascending: false }),
       sb.rpc('cong_thang', { emp: me.id, m: month }),
       sb.rpc('cong_chuan', { emp: me.id, m: month }),
       sb.rpc('phep_nam', { emp: me.id, y }),
       sb.from('leaves').select('*').eq('employee_id', me.id).gte('day', `${y}-01-01`).order('day', { ascending: false }),
       sb.from('shift_requests').select('*').eq('employee_id', me.id).order('work_date', { ascending: false }).limit(20),
+      sb.from('cong_tac').select('*').eq('employee_id', me.id).order('tu', { ascending: false }).limit(20),
     ])
-    setDays(a.data || []); setLeaves(l.data || []); setReqs(r.data || [])
+    setDays(a.data || []); setLeaves(l.data || []); setReqs(r.data || []); setTrips(t.data || [])
     setSum({ cong: c.data, chuan: ch.data, phep: p.data?.[0] || p.data })
   }
   useEffect(() => { load() }, [month])
@@ -78,6 +80,21 @@ export default function CuaToi({ me }) {
     if (error) return setErr(error.message)
     setForm(null); setMsg('Đã gửi yêu cầu. Quản lý sẽ duyệt.'); load()
   }
+  async function sendTrip() {
+    const { from, to, noi, noiKhac, lyDo, note, file } = form
+    const noiDen = noi === 'Khác' ? noiKhac?.trim() : [noi, noiKhac?.trim()].filter(Boolean).join(', ')
+    if (!from || !to || to < from) return setErr('Chọn ngày đi và ngày về.')
+    if (!noiDen) return setErr('Chọn hoặc ghi nơi đến.')
+    if (!lyDo) return setErr('Chọn lý do đi công tác.')
+    if (lyDo === 'Khác' && !note?.trim()) return setErr('Ghi rõ lý do vào ô Ghi thêm.')
+    setBusy(true); setErr('')
+    let dinh_kem = null
+    try { dinh_kem = await taiFile(me, file) } catch (e) { setBusy(false); return setErr(e.message) }
+    const { error } = await sb.from('cong_tac').insert({ employee_id: me.id, tu: from, den: to, noi_den: noiDen, ly_do: lyDo, note: note?.trim() || null, dinh_kem })
+    setBusy(false)
+    if (error) return setErr(error.message.includes('check') ? 'Mỗi lần báo tối đa 60 ngày.' : error.message)
+    setForm(null); setMsg('Đã gửi lịch công tác. Quản lý duyệt xong thì những ngày đó không cần chấm công.'); load()
+  }
   async function cancel(table, id) {
     const { error } = await sb.from(table).delete().eq('id', id)
     if (error) setErr(error.message); else load()
@@ -99,6 +116,7 @@ export default function CuaToi({ me }) {
       <div className="row" style={{ margin: 0 }}>
         <button className="btn pri" onClick={() => { setMsg(''); setErr(''); setForm({ t: 'leave', from: addDays(today, 1), to: addDays(today, 1), ca: 'ca', phep: true }) }}>Xin nghỉ phép</button>
         <button className="btn pri" onClick={() => { setMsg(''); setErr(''); setForm({ t: 'shift', date: today, kind: 'tang_ca', ca: 'G', s: '', e: '' }) }}>Xin đổi ca / tăng ca</button>
+        <button className="btn pri" onClick={() => { setMsg(''); setErr(''); setForm({ t: 'trip', from: addDays(today, 1), to: addDays(today, 1) }) }}>🧳 Báo lịch công tác</button>
       </div>
       {msg && <p className="note" style={{ margin: 0 }}>{msg}</p>}
       {err && <p className="err" style={{ margin: 0 }}>{err}</p>}
@@ -153,10 +171,36 @@ export default function CuaToi({ me }) {
         </div>
       )}
 
-      {(leaves.length > 0 || reqs.length > 0) && (
+      {form?.t === 'trip' && (
+        <div className="panel form-mau">
+          <h2>Báo lịch công tác</h2>
+          <div className="row">
+            <div><label htmlFor="cf">Ngày đi</label><input id="cf" type="date" value={form.from} onChange={ev => setForm({ ...form, from: ev.target.value, to: form.to < ev.target.value ? ev.target.value : form.to })} /></div>
+            <div><label htmlFor="ct">Ngày về</label><input id="ct" type="date" value={form.to} min={form.from} onChange={set('to')} /></div>
+          </div>
+          <label>1. Đi đâu?</label>
+          <NutChon value={form.noi} onChange={put('noi')} options={[...NOI_CONG_TAC, 'Khác'].map(x => [x, x])} />
+          <div style={{ marginTop: 8 }}><label htmlFor="cn">{form.noi === 'Khác' ? 'Ghi nơi đến (bắt buộc)' : 'Ghi rõ nơi đến (không bắt buộc)'}</label><input id="cn" style={{ width: '100%' }} value={form.noiKhac || ''} onChange={set('noiKhac')} placeholder="Ví dụ: kho khách hàng ở KCN Sóng Thần" /></div>
+          <label>2. Lý do</label>
+          <NutChon value={form.lyDo} onChange={put('lyDo')} options={LY_DO_CONG_TAC.map(x => [x, x])} />
+          <div style={{ marginTop: 8 }}><label htmlFor="cg">Ghi thêm {form.lyDo === 'Khác' ? '(bắt buộc)' : '(không bắt buộc)'}</label><input id="cg" style={{ width: '100%' }} value={form.note || ''} onChange={set('note')} placeholder="Ví dụ: đi cùng anh Cảnh" /></div>
+          <div style={{ marginTop: 8 }}><ChonFile file={form.file} onChange={put('file')} /></div>
+          <p className="note">Được duyệt rồi thì những ngày công tác không cần chấm công mà vẫn được tính đủ công, không trừ phép năm.</p>
+          <div className="row" style={{ margin: 0 }}>
+            <button className="btn pri" disabled={busy} onClick={sendTrip}>{busy ? 'Đang gửi…' : 'Gửi'}</button>
+            <button className="btn" onClick={() => setForm(null)}>Huỷ</button>
+          </div>
+        </div>
+      )}
+
+      {(leaves.length > 0 || reqs.length > 0 || trips.length > 0) && (
         <div className="panel">
           <h2>Đơn của tôi</h2>
           <ul className="hist">
+            {trips.map(t => (
+              <li key={'t' + t.id}><NgayTag day={t.tu} /><span>🧳 Công tác {t.noi_den}{t.den !== t.tu && <>, đến {dmy(t.den)}</>}{t.dinh_kem && <> · <a href="#" onClick={ev => { ev.preventDefault(); moFile(t.dinh_kem) }}>file</a></>}</span>
+                <span className="acts"><Chip s={t.status} />{t.status === 'cho_duyet' && <button className="btn sm" onClick={() => cancel('cong_tac', t.id)}>Huỷ</button>}</span></li>
+            ))}
             {leaves.slice(0, 20).map(l => (
               <li key={'l' + l.id}><NgayTag day={l.day} /><span>{LOAI[l.loai]}{l.buoi ? (l.buoi === 'sang' ? ' (sáng)' : ' (chiều)') : ''}{l.dinh_kem && <> · <a href="#" onClick={ev => { ev.preventDefault(); moFile(l.dinh_kem) }}>file</a></>}</span>
                 <span className="acts"><Chip s={l.status} />{l.status === 'cho_duyet' && <button className="btn sm" onClick={() => cancel('leaves', l.id)}>Huỷ</button>}</span></li>
@@ -180,7 +224,7 @@ export default function CuaToi({ me }) {
             <li key={d.work_date}>
               <NgayTag day={d.work_date} today={today} />
               <span className="t" style={{ flex: 1 }}>
-                {d.absent ? <span className="late">Vắng</span> : <>{hhmm(d.in_at)}–{d.out_at ? hhmm(d.out_at) : '…'} · {Number(d.cong)} công</>}
+                {d.cong_tac && !d.in_at ? <span className="chip ct">🧳 {d.edit_reason || 'Công tác'} · {Number(d.cong) > 0 ? Number(d.cong) + ' công' : 'đủ công'}</span> : d.absent ? <span className="late">Vắng</span> : <>{hhmm(d.in_at)}–{d.out_at ? hhmm(d.out_at) : '…'} · {Number(d.cong)} công</>}
                 {(d.late_min + d.early_min) > 0 && <span className={me.deduct_late ? 'late' : ''}> · {d.late_min + d.early_min}′</span>}
                 {(() => { const n = noi(d); return <NoiCham v={n.vao} ra={n.ra} ten={n.ten} /> })()}
                 </span>

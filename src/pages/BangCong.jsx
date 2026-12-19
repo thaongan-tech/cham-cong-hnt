@@ -18,6 +18,7 @@ const DEPT_ORDER = ['BGD', 'KT', 'CT', 'OPS', 'DEPOT', 'KSF_CH', 'KSF_MKT', 'KSF
 function sym(e, a, leave) {
   if (leave) return leave.loai.startsWith('nua') ? 'P/2' : leave.loai === 'khong_luong' ? 'KL' : 'P'
   if (!a) return ''
+  if (a.cong_tac) return 'CT'
   if (a.absent) return 'V'
   if (e.kieu.startsWith('truc')) return 'T'
   if (['ca_7', 'ca_8', 'tai_xe'].includes(e.kieu)) return (a.worked_min / 60).toFixed(1).replace('.0', '')
@@ -298,7 +299,7 @@ export default function BangCong({ me }) {
               return [head, (
                 <tr key={e.id}>
                   <td style={{ whiteSpace: 'nowrap' }}><button className="lnk" onClick={() => moXem(e)}><b>{e.full_name}</b></button><br /><span className="note">{KIEU[e.kieu]}</span></td>
-                  {days.map(d => { const s = sym(e, data.A[e.id + '|' + d], data.L[e.id + '|' + d]); return <td key={d} className={'c' + (s === 'V' ? ' late' : '')}>{s}</td> })}
+                  {days.map(d => { const s = sym(e, data.A[e.id + '|' + d], data.L[e.id + '|' + d]); return <td key={d} className={'c' + (s === 'V' ? ' late' : s === 'CT' ? ' ct' : '')}>{s}</td> })}
                   <td className="n"><b>{Number(p.cong ?? 0).toFixed(2)}</b></td>
                   <td className="n">{Number(p.chuan ?? 0)}</td>
                   <td className="n">{Number(p.gio_lt) ? <>{Number(p.gio_lt)} giờ<br /><span className="note">{vnd(p.tien_lt)}</span></> : ''}</td>
@@ -341,7 +342,7 @@ export default function BangCong({ me }) {
                       <li key={d}>
                         <NgayTag day={d} />
                         <span style={{ flex: 1 }}>{l ? (l.loai.startsWith('nua') ? 'Nghỉ phép nửa ngày' : l.loai === 'khong_luong' ? 'Nghỉ không lương' : 'Nghỉ phép') : !a ? <span className="note">—</span> : a.absent ? <span className="late">Vắng</span> : <>{hhmm(a.in_at)}–{a.out_at ? hhmm(a.out_at) : '…'}{(a.late_min + a.early_min) > 0 && <span className={e.deduct_late ? 'late' : 'note'}> · trễ/sớm {a.late_min + a.early_min}′</span>}</>}</span>
-                        {sy && <span className={'chip ' + (sy === 'V' ? 'bad' : sy.startsWith('P') || sy === 'KL' ? 'wait' : 'ok')} style={{ minWidth: 44, justifyContent: 'center' }}>{sy}</span>}
+                        {sy && <span className={'chip ' + (sy === 'V' ? 'bad' : sy.startsWith('P') || sy === 'KL' ? 'wait' : sy === 'CT' ? 'ct' : 'ok')} style={{ minWidth: 44, justifyContent: 'center' }}>{sy}</span>}
                       </li>)
                   })}
                 </ul>
@@ -349,7 +350,7 @@ export default function BangCong({ me }) {
             </div>
           </div>)
       })()}
-      <p className="note">Ký hiệu: số = giờ làm, + cả ngày, − nửa ngày, T trực, V vắng, P phép, KL nghỉ không lương.</p>
+      <p className="note">Ký hiệu: số = giờ làm, + cả ngày, − nửa ngày, T trực, V vắng, P phép, KL nghỉ không lương, CT công tác (đủ công).</p>
     </div>
   )
 }

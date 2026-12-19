@@ -54,6 +54,7 @@ nav.tabs button.on{background:var(--teal);border-color:var(--teal);color:#fff;bo
 .bad{background:color-mix(in srgb,var(--claret) 13%,transparent);color:var(--claret)}
 .wait{background:var(--amber-soft);color:var(--amber)}
 .late{color:var(--claret);font-weight:600}
+.ct{background:#e6eefb;color:#1d4f9c}
 
 /* ===== Nút ===== */
 .big{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:19px;border:0;border-radius:18px;min-height:68px;padding:12px;color:var(--teal);background:#fff;cursor:pointer;width:100%;box-shadow:0 6px 18px rgb(0 0 0/.18);transition:transform .1s}

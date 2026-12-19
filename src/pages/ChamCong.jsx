@@ -163,7 +163,8 @@ export default function ChamCong({ me }) {
           {inShift && <div><span className="chip ok">Đang trong ca từ {hhmm(last.at)}</span></div>}
         </div>
         {preview && <img className="shot" src={preview} alt="Ảnh vừa chấm" />}
-        {(
+        {(() => { const ct = days.find(d => d.work_date === today && d.cong_tac); return ct && <div className="vt vt-ok">🧳 Hôm nay bạn đi công tác ({(ct.edit_reason || '').replace('Công tác: ', '')}). Không cần chấm công, vẫn được tính đủ công.</div> })()}
+        {!days.some(d => d.work_date === today && d.cong_tac) && (
           viTri?.loi ? <div className="vt vt-loi">📡 {viTri.loi}</div>
           : viTri?.lat == null ? <div className="vt vt-cho">📡 Đang lấy vị trí…</div>
           : cach == null ? <div className="vt vt-cho">📍 Điểm này chưa có toạ độ nên app chưa kiểm tra được vị trí. Báo kế toán thêm toạ độ.</div>
