@@ -5,7 +5,8 @@ import { sb } from './supabase.js'
 // Cách nhập: đứng tại chỗ bấm "Lấy vị trí tại đây", hoặc dán toạ độ / link Google Maps đầy đủ.
 function docToaDo(t) {
   const s = decodeURIComponent(t || '')
-  const m = s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)
+  // ưu tiên toạ độ đúng của địa điểm (!3d…!4d…); số sau @ chỉ là tâm khung nhìn bản đồ
+  const m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)
     || s.match(/[?&](?:q|ll|query)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || s.match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{2,3}\.\d{3,})/)
   if (!m) return null
   const lat = +m[1], lng = +m[2]
