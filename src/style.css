@@ -301,3 +301,6 @@ ul.hist li.bam:active{background:var(--soft)}
 .vt-sai span{font-weight:500}
 @keyframes nhay{50%{box-shadow:0 0 0 10px rgb(217 45 32/0)}}
 @media (prefers-reduced-motion:reduce){.vt-sai{animation:none}}
+.diem{padding:12px 0;border-top:1px solid var(--line)}
+.diem-hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.diem-hd .chip{white-space:normal}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase.js'
 import Zalo from '../Zalo.jsx'
 import CaiDat from '../CaiDat.jsx'
+import DiemCham from '../DiemCham.jsx'
 import { luuFile } from '../lib/ui.jsx'
 
 const KIEU = [['hanh_chinh', 'Hành chính'], ['ca_7', 'Ca 7 giờ'], ['ca_8', 'Ca 8 giờ'], ['tai_xe', 'Tài xế 7,5 giờ'], ['truc_24_48', 'Trực 24/48'], ['truc_48_48', 'Trực 48/48'], ['co_dinh', 'Lương cố định']]
@@ -164,6 +165,7 @@ export default function NhanVien({ me }) {
       ))}
       {list.length === 0 && <p className="panel note">Không tìm thấy ai.</p>}
       <p className="note">Ô "Tên trong file lương": chỉ điền khi tên trong file lương Excel cũ khác họ tên (ví dụ Nguyễn T. Thảo Ngân), để nút Excel mẫu cũ khớp công thức của kế toán.</p>
+      <DiemCham />
       <CaiDat me={me} />
       <Zalo />
     </div>
