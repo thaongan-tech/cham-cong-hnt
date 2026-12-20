@@ -13,7 +13,7 @@ const gioCua = (v, tpl) => {
 }
 const soGio = (s, e) => { const p = x => +x.slice(0, 2) * 60 + +x.slice(3, 5); let m = p(e) - p(s); if (m <= 0) m += 1440; return m / 60 }
 
-function OCa({ id, value, onChange, cacua, label }) {
+function OCa({ id, value, onChange, cacua, label, khongOff, noi, onNoi, cacNoi }) {
   const custom = value.startsWith('G|')
   const [, s = '', e = ''] = custom ? value.split('|') : []
   const sel = custom ? 'G' : value
@@ -22,7 +22,7 @@ function OCa({ id, value, onChange, cacua, label }) {
       <select id={id} aria-label={label} value={sel} onChange={x => onChange(x.target.value === 'G' ? 'G|08:00|17:00' : x.target.value)}>
         <option value="">— chưa xếp —</option>
         {cacua.map(t => <option key={t.code} value={t.code}>{t.name} {t.start_time.slice(0, 5)}–{t.end_time.slice(0, 5)}</option>)}
-        <option value="OFF">Nghỉ (OFF)</option>
+        {!khongOff && <option value="OFF">Nghỉ (OFF)</option>}
         <option value="G">Giờ khác…</option>
       </select>
       {custom && (
@@ -30,6 +30,11 @@ function OCa({ id, value, onChange, cacua, label }) {
           <GioChon id={id + 's'} value={s} onChange={v => onChange(`G|${v}|${e}`)} />
           <GioChon id={id + 'e'} value={e} from="00:00" onChange={v => onChange(`G|${s}|${v}`)} />
         </div>
+      )}
+      {cacNoi && value !== 'OFF' && (
+        <select className="ca-noi" aria-label={'Nơi làm ' + label} value={noi} onChange={x => onNoi(x.target.value)}>
+          {cacNoi.map(([k, n]) => <option key={k} value={k}>📍 {n}</option>)}
+        </select>
       )}
     </div>
   )
@@ -62,7 +67,7 @@ export default function XepCa({ me }) {
   async function load() {
     setMsg(''); setErr('')
     const [e, t, s, si] = await Promise.all([
-      sb.from('employees').select('id,code,full_name,main_site,department,kieu').eq('active', true).in('kieu', ['ca_7', 'ca_8', 'tai_xe', 'hanh_chinh']).order('main_site').order('full_name'),
+      sb.from('employees').select('*').eq('active', true).in('kieu', ['ca_7', 'ca_8', 'tai_xe', 'hanh_chinh']).order('main_site').order('full_name'),
       sb.from('shift_templates').select('*').order('start_time'),
       sb.from('schedules').select('*').gte('work_date', days[0]).lte('work_date', days[6]),
       sb.from('sites').select('code,name').order('code'),
@@ -73,7 +78,12 @@ export default function XepCa({ me }) {
     setEmps(es); setTpl(tp); setSites(si.data || [])
     if (!moi.site && si.data?.length) setMoi(m => ({ ...m, site: si.data[0].code }))
     const g = {}
-    for (const r of s.data || []) g[r.employee_id + '|' + r.work_date] = toCell(r, tp, byId[r.employee_id])
+    for (const r of s.data || []) {
+      const k = r.employee_id + '|' + r.work_date, em = byId[r.employee_id]
+      g[k] = toCell(r, tp, em)
+      if (r.site && em && r.site !== em.main_site && !r.start2) g[k + '|n'] = r.site
+      if (r.start2) g[k + '|2'] = toCell({ start_at: r.start2, end_at: r.end2, site: r.site2 || em?.site_phu }, tp, em)
+    }
     setGrid(g); setDoi(false)
     const { data: gg } = await sb.from('lich_tuan_gui').select('*').eq('week', days[0]).eq('created_by', me.id).maybeSingle()
     setGui(gg || null); setHoi(null)
@@ -92,19 +102,39 @@ export default function XepCa({ me }) {
     const { data } = await sb.from('schedules').select('*').gte('work_date', addDays(week, -7)).lte('work_date', addDays(week, -1))
     const byId = Object.fromEntries(emps.map(x => [x.id, x]))
     const g = { ...grid }
-    for (const r of data || []) g[r.employee_id + '|' + addDays(r.work_date, 7)] = toCell(r, tpl, byId[r.employee_id])
+    for (const r of data || []) {
+      const k = r.employee_id + '|' + addDays(r.work_date, 7), em = byId[r.employee_id]
+      g[k] = toCell(r, tpl, em)
+      if (r.site && em && r.site !== em.main_site && !r.start2) g[k + '|n'] = r.site
+      if (r.start2) g[k + '|2'] = toCell({ start_at: r.start2, end_at: r.end2, site: r.site2 || em?.site_phu }, tpl, em)
+    }
     setGrid(g); setDoi(true); setMsg('Đã chép lịch tuần trước. Kiểm tra rồi bấm Lưu lịch.')
   }
 
   async function save() {
     setErr(''); setMsg(''); const up = [], thieu = []
     for (const e of emps) for (const d of days) {
-      const v = grid[e.id + '|' + d]; if (!v) continue
-      if (v === 'OFF') { up.push({ employee_id: e.id, work_date: d, is_off: true, site: e.main_site, start_at: null, end_at: null, created_by: me.id }); continue }
-      const c = gioCua(v, tpl); if (!c) continue
-      if (c.thieu) { thieu.push(`${e.full_name} ${dmy(d)}`); continue }
-      const endDay = c.e <= c.s ? addDays(d, 1) : d
-      up.push({ employee_id: e.id, work_date: d, is_off: false, site: c.site || e.main_site, start_at: vnISO(d, c.s), end_at: vnISO(endDay, c.e), created_by: me.id })
+      const k = e.id + '|' + d
+      let v = grid[k]; const v2 = e.viec_phu ? grid[k + '|2'] : null, noi = grid[k + '|n']
+      // Chọn nơi làm mà chưa chọn ca: nhân viên hành chính lấy giờ hành chính
+      if (!v && noi && e.kieu === 'hanh_chinh' && new Date(d + 'T00:00:00Z').getUTCDay() !== 0)
+        v = new Date(d + 'T00:00:00Z').getUTCDay() === 6 && e.off_rule === 'CN_CHIEU_T7' ? 'G|08:00|11:30' : 'G|08:00|17:30'
+      if (!v && !v2) continue
+      const row = { employee_id: e.id, work_date: d, is_off: false, site: noi || e.main_site, start_at: null, end_at: null, created_by: me.id }
+      if (e.viec_phu) Object.assign(row, { site2: null, start2: null, end2: null })
+      if (v === 'OFF') row.is_off = true
+      else if (v) {
+        const c = gioCua(v, tpl)
+        if (c?.thieu) { thieu.push(`${e.full_name} ${dmy(d)}`); continue }
+        if (c) Object.assign(row, { site: noi || c.site || e.main_site, start_at: vnISO(d, c.s), end_at: vnISO(c.e <= c.s ? addDays(d, 1) : d, c.e) })
+      }
+      if (v2) {
+        const c = gioCua(v2, tpl)
+        if (c?.thieu) { thieu.push(`${e.full_name} (${e.viec_phu}) ${dmy(d)}`); continue }
+        if (c) Object.assign(row, { site2: c.site || e.site_phu || e.main_site, start2: vnISO(d, c.s), end2: vnISO(c.e <= c.s ? addDays(d, 1) : d, c.e) })
+      }
+      if (!row.is_off && !row.start_at && !row.start2) continue
+      up.push(row)
     }
     if (thieu.length) { setErr('Chưa chọn đủ giờ vào và giờ ra: ' + thieu.join(', ')); return false }
     const { error } = await sb.from('schedules').upsert(up, { onConflict: 'employee_id,work_date' })
@@ -130,7 +160,15 @@ export default function XepCa({ me }) {
   }
 
   const caCua = (e) => Object.values(tpl).filter(t => t.site === e.main_site)
-  const gioTuan = (e) => days.reduce((s, d) => { const c = gioCua(grid[e.id + '|' + d], tpl); return s + (c && !c.thieu ? soGio(c.s, c.e) : 0) }, 0)
+  const caPhu = (e) => Object.values(tpl).filter(t => t.site === (e.site_phu || e.main_site))
+  const STORES = ['PN', 'TP', 'Q2', 'RVS', 'RC']
+  const tenNoi = (c) => { const x = sites.find(s => s.code === c); return x?.name || c }
+  const cacNoi = (e) => { const ds = [...new Set([e.main_site, ...(e.extra_sites || []), ...(e.any_store ? STORES : [])])].filter(Boolean); return ds.length > 1 ? ds.map(c => [c, tenNoi(c)]) : null }
+  const o1 = (e, d, id) => <OCa id={id} label={`${e.full_name} ${dmy(d)}`} value={grid[e.id + '|' + d] || ''} onChange={v => set(e.id + '|' + d, v)} cacua={caCua(e)}
+    cacNoi={cacNoi(e)} noi={grid[e.id + '|' + d + '|n'] || e.main_site} onNoi={v => set(e.id + '|' + d + '|n', v === e.main_site ? '' : v)} />
+  const o2 = (e, d, id) => <OCa id={id} label={`${e.viec_phu} ${e.full_name} ${dmy(d)}`} khongOff value={grid[e.id + '|' + d + '|2'] || ''} onChange={v => set(e.id + '|' + d + '|2', v)} cacua={caPhu(e)} />
+  const gioO = (v) => { const c = gioCua(v, tpl); return c && !c.thieu ? soGio(c.s, c.e) : 0 }
+  const gioTuan = (e) => days.reduce((s, d) => s + gioO(grid[e.id + '|' + d]) + (e.viec_phu ? gioO(grid[e.id + '|' + d + '|2']) : 0), 0)
   const ten = (v) => v === 'OFF' ? 'OFF' : v?.startsWith('G|') ? v.slice(2).replace('|', '–') : tpl[v] ? `${tpl[v].start_time.slice(0, 5)}–${tpl[v].end_time.slice(0, 5)}` : ''
   const nhanVienCa = emps.filter(e => e.kieu !== 'hanh_chinh')
   const han = addDays(days[0], -1)
@@ -173,7 +211,7 @@ export default function XepCa({ me }) {
           )}
         </div>
       )}
-      <p className="note" style={{ margin: 0 }}>Bấm vào từng ô để chọn ca có sẵn, Nghỉ (OFF), hoặc "Giờ khác…" để chọn giờ vào, giờ ra. Ô để trống: nhân viên hành chính theo giờ 8:00–17:30.</p>
+      <p className="note" style={{ margin: 0 }}>Bấm vào từng ô để chọn ca có sẵn, Nghỉ (OFF), hoặc "Giờ khác…" để chọn giờ vào, giờ ra. Ô để trống: nhân viên hành chính theo giờ 8:00–17:30. Người hay đi nhiều nơi có thêm ô 📍 chọn nơi làm từng ngày (hành chính chỉ cần chọn nơi, giờ tự lấy 8:00–17:30). Người có 2 việc (VD cửa hàng + giao hàng) có 2 dòng ca, giờ làm cộng cả 2.</p>
       {msg && <p className="note">{msg}</p>}{err && <p className="err">{err}</p>}
 
       <div className="panel scroll desk">
@@ -188,7 +226,7 @@ export default function XepCa({ me }) {
                     {caCua(e).map(t => <option key={t.code} value={t.code}>{t.name}</option>)}
                   </select>
                 </td>
-                {days.map(d => <td key={d} className="c"><OCa id={`c${e.id}${d}`} label={`${e.full_name} ${dmy(d)}`} value={grid[e.id + '|' + d] || ''} onChange={v => set(e.id + '|' + d, v)} cacua={caCua(e)} /></td>)}
+                {days.map(d => <td key={d} className="c">{e.viec_phu && <span className="ca-nhan">🏪 Cửa hàng</span>}{o1(e, d, `c${e.id}${d}`)}{e.viec_phu && <><span className="ca-nhan">🚚 {e.viec_phu}</span>{o2(e, d, `c2${e.id}${d}`)}</>}</td>)}
                 <td className="c"><b>{gioTuan(e).toFixed(1)}</b></td>
               </tr>
             ))}
@@ -208,7 +246,10 @@ export default function XepCa({ me }) {
             {days.map(d => (
               <div key={d} className="daycard">
                 <span><b>{weekday(d)}</b> {dmy(d)}</span>
-                <OCa id={`m${e.id}${d}`} label={`${e.full_name} ${dmy(d)}`} value={grid[e.id + '|' + d] || ''} onChange={v => set(e.id + '|' + d, v)} cacua={caCua(e)} />
+                <div style={{ display: 'grid', gap: 4 }}>
+                  {e.viec_phu && <span className="ca-nhan">🏪 Cửa hàng</span>}{o1(e, d, `m${e.id}${d}`)}
+                  {e.viec_phu && <><span className="ca-nhan">🚚 {e.viec_phu}</span>{o2(e, d, `m2${e.id}${d}`)}</>}
+                </div>
               </div>
             ))}
           </details>

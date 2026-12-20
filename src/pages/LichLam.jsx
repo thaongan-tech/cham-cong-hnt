@@ -14,6 +14,7 @@ export default function LichLam({ me }) {
   const [err, setErr] = useState('')
   const [nghi, setNghi] = useState({})
   const [trips, setTrips] = useState([])
+  const [ca2, setCa2] = useState({})
   const to = addDays(from, 13)
 
   useEffect(() => { sb.from('sites').select('code,name').then(({ data }) => setSites(Object.fromEntries((data || []).map(s => [s.code, s.name])))) }, [])
@@ -24,6 +25,7 @@ export default function LichLam({ me }) {
       .then(({ data }) => setNghi(Object.fromEntries((data || []).map(l => [l.day, l]))))
     sb.from('cong_tac').select('tu,den,noi_den,status').eq('employee_id', me.id).lte('tu', to).gte('den', from).neq('status', 'tu_choi')
       .then(({ data }) => setTrips(data || []))
+    sb.rpc('lich_ca_2', { d1: from, d2: to }).then(({ data }) => setCa2(Object.fromEntries((data || []).map(x => [x.day, x]))))
   }, [from])
 
   return (
@@ -48,6 +50,8 @@ export default function LichLam({ me }) {
                 {NGHI[nghi[r.day].loai]}{nghi[r.day].buoi ? (nghi[r.day].buoi === 'sang' ? ' sáng' : ' chiều') : ''} · {nghi[r.day].status === 'da_duyet' ? 'đã duyệt' : 'chờ duyệt'}</span><br /></>}
               {r.off
                 ? <span className={r.le ? 'chip ok' : 'chip wait'}>{r.le ? 'Nghỉ lễ: ' + r.le : 'Nghỉ'}</span>
+                : ca2[r.day] ? <>{ca2[r.day].s1 && <>🏪 {hhmm(ca2[r.day].s1)}–{hhmm(ca2[r.day].e1)} <span className="note">{sites[r.site] || r.site}</span><br /></>}
+                  🚚 {ca2[r.day].viec} {hhmm(ca2[r.day].s)}–{hhmm(ca2[r.day].e)} <span className="note">{sites[ca2[r.day].site] || ca2[r.day].site}</span></>
                 : <>{hhmm(r.s)}–{hhmm(r.e)}<br /><span className="note">{sites[r.site] || r.site}{r.le ? ' · ' + r.le : ''}</span></>}
             </span>
           </li>

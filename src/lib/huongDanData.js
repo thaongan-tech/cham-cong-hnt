@@ -28,6 +28,7 @@ export const QUAN_LY = [
   ['Duyệt lượt chấm ngoài vị trí', 'Duyệt công', 'Dòng có ô vàng ⚠️: xem lý do, khoảng cách, bấm bản đồ → Duyệt từng người (không nằm trong Duyệt tất cả)'],
   ['Sửa giờ khi quên chấm', 'Duyệt công', 'Bấm Sửa → chọn giờ đúng, chọn lý do → Lưu. App lưu tên người sửa'],
   ['Xếp ca tuần tới', 'Xếp ca', 'Bấm từng ô chọn ca, OFF hoặc Giờ khác → Lưu lịch → Gửi lịch tuần (hạn 12:00 Chủ nhật), trả lời câu kiểm tra rồi xác nhận'],
+  ['Chọn nơi làm, 2 dòng ca', 'Xếp ca', 'Người hay đi cửa hàng: chọn 📍 nơi làm từng ngày. Người có 2 việc (cửa hàng + giao hàng): xếp cả 2 dòng, giờ làm cộng lại, khoảng nghỉ giữa không tính'],
   ['Cân đối giờ làm', 'Xếp ca, Tổng quan', 'Ai lệch nhiều giờ so với cả nhóm, app tô cam và gợi ý chuyển ca'],
   ['Phân trực ngày lễ', 'Ngày lễ', 'Bấm Đăng ký trực → tick người đi làm → Gửi đề nghị cho Giám đốc → trả lời 3 câu → Xác nhận'],
 ]
