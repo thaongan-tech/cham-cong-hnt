@@ -44,6 +44,7 @@ export default function ChamCong({ me }) {
   const [now, setNow] = useState(new Date())
   const [sites, setSites] = useState([])
   const [site, setSite] = useState(me.main_site)
+  const chonTay = useRef(false)   // nhân viên đã tự bấm chọn nơi thì app không tự đổi nữa
   const [days, setDays] = useState([])
   const [shift, setShift] = useState(null)
   const [last, setLast] = useState(null)
@@ -58,8 +59,8 @@ export default function ChamCong({ me }) {
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t) }, [])
   useEffect(() => {
     sb.from('sites').select('*').then(({ data }) => {
-      const stores = ['PN', 'TP', 'Q2', 'RVS', 'RC']
-      setSites((data || []).filter(s => s.code === me.main_site || me.extra_sites.includes(s.code) || (me.any_store && stores.includes(s.code))))
+      // Mọi người được chọn 1 trong các điểm làm việc của công ty; điểm chính đứng đầu
+      setSites((data || []).sort((a, b) => (b.code === me.main_site) - (a.code === me.main_site)))
     })
   }, [me])
   async function load() {
@@ -70,7 +71,7 @@ export default function ChamCong({ me }) {
       sb.from('punches').select('kind,at,site').eq('employee_id', me.id).order('at', { ascending: false }).limit(1),
     ])
     setDays(a.data || []); setShift(s.data); setLast(p.data?.[0] || null)
-    if (s.data?.site) setSite(s.data.site)
+    if (s.data?.site && !chonTay.current) setSite(s.data.site)
   }
   useEffect(() => { load(); warmUp() }, [])
   // Theo dõi vị trí liên tục để báo ngay đúng/sai chỗ trước khi chụp
@@ -82,6 +83,13 @@ export default function ChamCong({ me }) {
       { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 })
     return () => navigator.geolocation.clearWatch(id)
   }, [])
+  // Khoảng cách tới từng nơi được phép chấm; tự chọn nơi gần nhất đang đứng trong bán kính
+  const cachDiem = (x) => viTri?.lat != null && x?.lat != null ? kc(viTri.lat, viTri.lng, x.lat, x.lng) : null
+  useEffect(() => {
+    if (chonTay.current || viTri?.lat == null) return
+    const gan = sites.map(x => [x, cachDiem(x)]).filter(([x, c]) => c != null && c <= (x.radius_m || 100) + Math.min(viTri.acc || 0, 100)).sort((a, b) => a[1] - b[1])[0]
+    if (gan && gan[0].code !== site) setSite(gan[0].code)
+  }, [viTri, sites])
   const diem = sites.find(x => x.code === site)
   const cach = viTri?.lat != null && diem?.lat != null ? kc(viTri.lat, viTri.lng, diem.lat, diem.lng) : null
   const trongVung = cach == null ? null : cach <= (diem.radius_m || 100) + Math.min(viTri.acc || 0, 100)
@@ -153,10 +161,14 @@ export default function ChamCong({ me }) {
           <div className="note">{weekday(today)}, {dmy(today)}</div>
         </div>
         <div>
-          <label htmlFor="site">Nơi chấm công</label>
-          <select id="site" value={site} onChange={e => setSite(e.target.value)} style={{ width: '100%' }} disabled={inShift}>
-            {sites.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}
-          </select>
+          <label>Bạn đang làm ở đâu? {sites.length > 1 && <span className="note">(bấm chọn, khi vào ca và khi xuống ca)</span>}</label>
+          <div className="noi-chon" role="radiogroup">
+            {[...sites].sort((a, b) => (cachDiem(a) ?? 1e9) - (cachDiem(b) ?? 1e9)).map(x => { const c = cachDiem(x); const trong = c != null && c <= (x.radius_m || 100) + Math.min(viTri?.acc || 0, 100); return (
+              <button type="button" key={x.code} role="radio" aria-checked={site === x.code} className={(site === x.code ? 'on' : '') + (trong ? ' gan' : '')}
+                onClick={() => { chonTay.current = true; setSite(x.code) }}>
+                <b>{site === x.code ? '● ' : ''}{x.name}</b><span>{c == null ? '' : trong ? `✅ đang ở đây · ${m2(c)}` : `cách ${m2(c)}`}</span>
+              </button>) })}
+          </div>
         </div>
         <div style={{ fontSize: 15 }}>
           {shift ? (shift.is_off ? 'Hôm nay nghỉ theo lịch' : <>Ca hôm nay: <b className="t">{hhmm(shift.start_at)}–{hhmm(shift.end_at)}</b></>) : <span className="note">Chưa có lịch ca riêng hôm nay</span>}

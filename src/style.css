@@ -309,3 +309,10 @@ ul.hist li.bam:active{background:var(--soft)}
 /* Xếp ca: nhãn dòng ca thứ 2, chọn nơi làm */
 .ca-nhan{display:block;font-size:12px;font-weight:600;color:var(--muted,#667);text-align:left;margin:2px 0}
 .ca-noi{display:block;width:100%;margin-top:4px;font-size:12px;min-height:32px;padding:4px 6px}
+
+/* Chấm công: chọn nơi làm */
+.noi-chon{display:grid;gap:6px;margin-top:4px}
+.noi-chon button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid rgb(255 255 255/.35);background:rgb(255 255 255/.08);color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.noi-chon button span{font-size:12px;opacity:.85;white-space:nowrap}
+.noi-chon button.on{background:#fff;color:#2a2178;border-color:#fff}
+.noi-chon button.gan:not(.on){border-color:#7be0b0}

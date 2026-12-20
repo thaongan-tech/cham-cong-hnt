@@ -48,7 +48,7 @@ export const QUY_UOC = [
     ['Cách chấm công', 'Chụp ảnh thấy rõ mặt và nơi làm việc phía sau. App tự lấy vị trí và giờ', 'Mọi người'],
     ['Vị trí', 'Phải đứng trong bán kính 100 m quanh điểm làm việc (mọi điểm) và bật định vị. Ở ngoài 100 m thì phải chọn lý do, lượt đó quản lý duyệt tay, app không tự duyệt. Màn hình Chấm công, Công của tôi hiện nơi chấm và khoảng cách mỗi lần vào, ra', 'Mọi người'],
     ['Giờ chấm', 'Lấy theo giờ máy chủ. Ảnh chụp quá 3 phút không nhận', 'Mọi người'],
-    ['Nơi chấm', 'Văn phòng: trụ sở 153/1B Nguyễn Thượng Hiền. Marketing, quản lý chuỗi: Ricca hoặc bất kỳ cửa hàng. OPS, depot: tại depot', 'Theo bộ phận'],
+    ['Nơi chấm', 'Khi vào ca và xuống ca, tự bấm chọn nơi đang làm trong 7 điểm của công ty (app tự chọn sẵn điểm gần nhất). Phải đứng trong bán kính 100 m của điểm đã chọn', 'Mọi người'],
     ['Giờ hành chính', '8:00 đến 17:30, nghỉ trưa 11:30 đến 13:30. Nghỉ Chủ nhật và chiều Thứ Bảy', 'Văn phòng, kế toán, chứng từ, quản lý cửa hàng, marketing'],
     ['Ca cửa hàng', 'Quản lý xếp lịch từng tuần. Nghỉ 1 ngày mỗi tháng', 'Nhân viên cửa hàng'],
     ['Tài xế', '7,5 giờ mỗi ngày, nghỉ Chủ nhật', 'Tài xế'],
