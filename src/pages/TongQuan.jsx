@@ -67,15 +67,16 @@ export default function TongQuan({ me }) {
 
   async function load() {
     setErr('')
-    const [t, l, r, a, c] = await Promise.all([
+    const [t, l, r, a, c, o] = await Promise.all([
       sb.rpc('tong_quan', { d: day }),
       sb.from('leaves').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
       sb.from('shift_requests').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
       sb.from('attendance_days').select('employee_id', { count: 'exact', head: true }).eq('status', 'cho_duyet').eq('absent', false).neq('employee_id', me.id).eq('work_date', day),
       sb.from('cong_tac').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
+      sb.from('dang_ky_off').select('id', { count: 'exact', head: true }).eq('status', 'cho_duyet').neq('employee_id', me.id),
     ])
     if (t.error) return setErr(t.error.message)
-    setRows(t.data || []); setCho({ don: (l.count || 0) + (c.count || 0), ca: r.count || 0, cong: a.count || 0 })
+    setRows(t.data || []); setCho({ don: (l.count || 0) + (c.count || 0) + (o.count || 0), ca: r.count || 0, cong: a.count || 0 })
   }
   useEffect(() => { load(); if (day !== today) return; const id = setInterval(load, 60_000); return () => clearInterval(id) }, [day])
 

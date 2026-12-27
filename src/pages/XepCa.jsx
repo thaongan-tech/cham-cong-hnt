@@ -4,6 +4,7 @@ import { todayVN, addDays, mondayOf, dmy, weekday, vnISO, hhmm } from '../lib/ti
 import { GioChon } from '../lib/ui.jsx'
 import { GioLam, useNguong, phanTich } from '../lib/gioLam.jsx'
 import { NutChon } from '../lib/ui.jsx'
+import OffCuaToi from '../OffCuaToi.jsx'
 
 // Giá trị một ô: '' (chưa xếp) | 'OFF' | mã ca mẫu (PN-S) | 'G|07:00|15:00' (giờ khác)
 const gioCua = (v, tpl) => {
@@ -31,6 +32,7 @@ function OCa({ id, value, onChange, cacua, label, khongOff, noi, onNoi, cacNoi }
           <GioChon id={id + 'e'} value={e} from="00:00" onChange={v => onChange(`G|${s}|${v}`)} />
         </div>
       )}
+      {!khongOff && <button type="button" className={'nut-off' + (value === 'OFF' ? ' on' : '')} onClick={() => onChange(value === 'OFF' ? '' : 'OFF')}>{value === 'OFF' ? '✓ Nghỉ (bấm để bỏ)' : 'Cho nghỉ (OFF)'}</button>}
       {cacNoi && value !== 'OFF' && (
         <select className="ca-noi" aria-label={'Nơi làm ' + label} value={noi} onChange={x => onNoi(x.target.value)}>
           {cacNoi.map(([k, n]) => <option key={k} value={k}>📍 {n}</option>)}
@@ -94,7 +96,7 @@ export default function XepCa({ me }) {
   function caTuan(e, v) {
     if (!v) return
     const g = { ...grid }
-    days.forEach((d, i) => { g[e.id + '|' + d] = i === 6 ? 'OFF' : v })
+    days.forEach((d, i) => { g[e.id + '|' + d] = v === 'OFF' || i === 6 ? 'OFF' : v })
     setGrid(g); setDoi(true)
   }
 
@@ -211,6 +213,7 @@ export default function XepCa({ me }) {
           )}
         </div>
       )}
+      {me.role !== 'giam_doc' && <OffCuaToi me={me} />}
       <p className="note" style={{ margin: 0 }}>Bấm vào từng ô để chọn ca có sẵn, Nghỉ (OFF), hoặc "Giờ khác…" để chọn giờ vào, giờ ra. Ô để trống: nhân viên hành chính theo giờ 8:00–17:30. Người hay đi nhiều nơi có thêm ô 📍 chọn nơi làm từng ngày (hành chính chỉ cần chọn nơi, giờ tự lấy 8:00–17:30). Người có 2 việc (VD cửa hàng + giao hàng) có 2 dòng ca, giờ làm cộng cả 2.</p>
       {msg && <p className="note">{msg}</p>}{err && <p className="err">{err}</p>}
 
@@ -224,6 +227,7 @@ export default function XepCa({ me }) {
                   <select aria-label={`Cả tuần ${e.full_name}`} value="" onChange={x => caTuan(e, x.target.value)} style={{ marginTop: 4, fontSize: 13 }}>
                     <option value="">Cả tuần (T2–T7)…</option>
                     {caCua(e).map(t => <option key={t.code} value={t.code}>{t.name}</option>)}
+                    <option value="OFF">Nghỉ cả tuần (OFF)</option>
                   </select>
                 </td>
                 {days.map(d => <td key={d} className="c">{e.viec_phu && <span className="ca-nhan">🏪 Cửa hàng</span>}{o1(e, d, `c${e.id}${d}`)}{e.viec_phu && <><span className="ca-nhan">🚚 {e.viec_phu}</span>{o2(e, d, `c2${e.id}${d}`)}</>}</td>)}
@@ -242,6 +246,7 @@ export default function XepCa({ me }) {
             <select aria-label={`Cả tuần ${e.full_name}`} value="" onChange={x => caTuan(e, x.target.value)} style={{ margin: '8px 0' }}>
               <option value="">Xếp cả tuần (T2–T7) một ca…</option>
               {caCua(e).map(t => <option key={t.code} value={t.code}>{t.name} {t.start_time.slice(0, 5)}–{t.end_time.slice(0, 5)}</option>)}
+              <option value="OFF">Nghỉ cả tuần (OFF)</option>
             </select>
             {days.map(d => (
               <div key={d} className="daycard">
