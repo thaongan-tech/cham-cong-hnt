@@ -318,3 +318,10 @@ ul.hist li.bam:active{background:var(--soft)}
 .noi-chon button.gan:not(.on){border-color:#7be0b0}
 .nut-off{display:block;width:100%;margin-top:4px;padding:4px 6px;font-size:12px;font-weight:600;border-radius:8px;border:1px dashed var(--line);background:transparent;color:var(--mute);cursor:pointer}
 .nut-off.on{border-style:solid;background:var(--amber-soft);color:var(--amber);border-color:transparent}
+
+/* Số việc chờ duyệt */
+.so-cho{margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#d92d20;color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.menubtn{position:relative}
+.menubtn .so-cho{position:absolute;top:-7px;right:-7px;margin:0;box-shadow:0 0 0 2px var(--card)}
+.bao-cho{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fdecea;color:#8a1c12;font-size:15px;border:1px solid #f5c2bc}
+.bao-cho .lnk{font-weight:700;color:#b42318;text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer}

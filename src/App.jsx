@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { sb, configured } from './supabase.js'
 import Login from './pages/Login.jsx'
 import ChamCong from './pages/ChamCong.jsx'
+import { useChoDuyet } from './lib/choDuyet.js'
 const Duyet = lazy(() => import('./pages/Duyet.jsx'))
 const XepCa = lazy(() => import('./pages/XepCa.jsx'))
 const BangCong = lazy(() => import('./pages/BangCong.jsx'))
@@ -39,6 +40,7 @@ export default function App() {
   const [err, setErr] = useState('')
   const [menu, setMenu] = useState(false)
   const [view, setView] = useState(() => location.hash.slice(1) || 'cham')
+  const cho = useChoDuyet(me)
 
   useEffect(() => {
     if (!configured) return
@@ -81,7 +83,7 @@ export default function App() {
         return (
           <div key={ten} className="side-g">
             {allowed.length > 6 && <div className="side-t">{ten}</div>}
-            {ds.map(v => <button key={v.k} className={v === cur ? 'on' : ''} aria-current={v === cur ? 'page' : undefined} onClick={() => go(v.k)}><span className="ic" aria-hidden="true">{v.ic}</span>{v.n}</button>)}
+            {ds.map(v => <button key={v.k} className={v === cur ? 'on' : ''} aria-current={v === cur ? 'page' : undefined} onClick={() => go(v.k)}><span className="ic" aria-hidden="true">{v.ic}</span>{v.n}{cho[v.k] > 0 && <span className="so-cho" aria-label={`${cho[v.k]} việc chờ duyệt`}>{cho[v.k]}</span>}</button>)}
           </div>
         )
       })}
@@ -94,7 +96,7 @@ export default function App() {
       <div className="appbar">
         <div className="appbar-in">
           <div className="brand">
-            <button className="menubtn" aria-label="Mở danh sách mục" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}<span>{menu ? 'Đóng' : 'Menu'}</span></button>
+            <button className="menubtn" aria-label="Mở danh sách mục" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}<span>{menu ? 'Đóng' : 'Menu'}</span>{!menu && cho.tong > 0 && <span className="so-cho">{cho.tong}</span>}</button>
             <div className="logo"><img src="/logo.png" alt="HNT" /><span className="sub2">Connect</span></div>
             <div className="who">
               <span className="nm"><b>{me.full_name}</b><span className="note">{me.title || me.role}</span></span>
@@ -107,6 +109,10 @@ export default function App() {
       <div className="shell">
         <aside className="sidebar"><Menu /></aside>
         <main className="wrap">
+          {cho.tong > 0 && (() => {
+            const ds = [cho.don && ['don', `${cho.don} đơn`], cho.duyet && ['duyet', `${cho.duyet} lượt chấm công`], cho.le && ['le', 'việc ngày lễ']].filter(Boolean).filter(([k]) => k !== cur.k)
+            return ds.length > 0 && <div className="bao-cho" role="status">🔔 <b>Đang chờ bạn duyệt:</b> {ds.map(([k, t], i) => <span key={k}>{i > 0 && ' · '}<button className="lnk" onClick={() => go(k)}>{t}</button></span>)}</div>
+          })()}
           <div className="pagehead"><span className="ic" aria-hidden="true">{cur.ic}</span><h1>{cur.n}</h1></div>
           <Suspense fallback={<p className="note">Đang tải…</p>}><cur.C me={me} /></Suspense>
         </main>
